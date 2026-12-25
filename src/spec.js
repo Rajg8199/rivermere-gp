@@ -10,6 +10,7 @@ export const TYRES = {
   soft:   { name: 'Soft',   grip: 1.03,  wear: 0.20 },
   medium: { name: 'Medium', grip: 1.0,   wear: 0.115 },
   hard:   { name: 'Hard',   grip: 0.972, wear: 0.07 },
+  inter:  { name: 'Inter',  grip: 0.955, wear: 0.125 },
   wet:    { name: 'Wet',    grip: 0.92,  wear: 0.13 },
 };
 // Each team's car: engine power, grip from the wings, and how often it breaks. The average car is 1. The player gets the same car as the team.

@@ -101,9 +101,9 @@ export class Race {
     if (this.help > 1) { const V = T.vAt(c.s + c.v * 0.14, gripOf(c)) * (0.86 - 0.014 * Math.min(6, Math.abs(c.d - T.lerpAt(T.line, c.s + c.v * 0.14)))) * (1 - 0.1 * c.damage); if (c.v > V) { e.throttle = 0; e.brake = Math.max(e.brake, clamp((c.v - V) / 4, 0.1, 1)); } }
     return e;
   }
-  forecast(dt) { const S = this.sky, soon = S.due, was = S.word; S.step(dt); if (this.mode !== 'race') return; if (soon !== null && soon > 20 && S.due !== null && S.due <= 20) this.say('rainSoon'); if (soon !== null && S.due === null) this.say('rain'); const now = S.word; if (now !== was) this.say('road', { word: now, better: S.wetTyres }); }
+  forecast(dt) { const S = this.sky, soon = S.due, was = this.fit ??= S.best; S.step(dt); if (this.mode !== 'race') return; if (soon !== null && soon > 20 && S.due !== null && S.due <= 20) this.say('rainSoon'); if (soon !== null && S.due === null) this.say('rain'); const now = this.fit = S.kind === 'mixed' ? S.best : was; if (now !== was) this.say('road', { word: S.word, best: now }); }
   // rivals change tyres when the road no longer suits them, each at a slightly different moment
-  wrongTyres(c) { const wet = Math.max(this.sky.wet, this.sky.snow) > c.nerve; return wet !== (c.tyre.c === 'wet') && this.laps - this.lapOf(c) >= 2; }
+  wrongTyres(c) { const q = this.sky.choose(c.nerve - 0.44, c.tyre.c); return q.gain > 0.06 && this.laps - this.lapOf(c) >= 2; }
   penalty(c, secs, why) { c.pen = (c.pen || 0) + secs; c.penN = (c.penN || 0) + 1; this.say('penalty', { car: c, secs, why }); }
   // nose-to-tail contact is the following driver's fault, unless the car ahead moved across
   blame(A, B, hit) {
@@ -175,7 +175,7 @@ export class Race {
     // pit entry
     const ss = T.signed(c.i), pEntry = PIT.entry - 40;
     if (this.mode === 'race' && !this.rule && !c.pit && !c.done && !c.loose && ss > pEntry && ss < pEntry + 25 && (c.wantPit || (!c.isPlayer && this.wrongTyres(c)))) {
-      c.wantPit = false; c.pit = { phase: 'entry' }; if (!c.isPlayer) c.nextTyre = Math.max(this.sky.wet, this.sky.snow) > c.nerve ? 'wet' : this.laps - this.lapOf(c) > 4 ? 'medium' : 'soft';
+      c.wantPit = false; c.pit = { phase: 'entry' }; if (!c.isPlayer) { const k = this.sky.choose(c.nerve - 0.44).kind; c.nextTyre = k !== 'dry' ? k : this.laps - this.lapOf(c) > 4 ? 'medium' : 'soft'; }
       if (c.isPlayer) { c.rail = true; c.v = Math.max(5, c.vx); c.vd = c.vd || 0; this.say('pitIn'); }
       c.inPit = true;
     }

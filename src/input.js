@@ -1,6 +1,6 @@
 import { clamp } from './spec.js';
 // Standard gamepad buttons mapped onto the same actions as the keys
-const PAD = { 0: 'PadA', 1: 'PadB', 2: 'KeyE', 3: 'KeyC', 4: 'KeyZ', 5: 'KeyX', 8: 'KeyR', 9: 'PadStart', 12: 'Digit2', 13: 'KeyP', 14: 'Digit1', 15: 'Digit3' };
+const PAD = { 0: 'PadA', 1: 'PadB', 2: 'KeyE', 3: 'KeyC', 4: 'KeyZ', 5: 'KeyX', 8: 'KeyR', 9: 'PadStart', 12: 'PadUp', 13: 'PadDown', 14: 'PadLeft', 15: 'PadRight' };
 export class Input {
   constructor() {
     Object.assign(this, { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, back: false, drs: false, gear: 0, manual: false, keys: new Set(), touch: {}, hits: [], pad: false, prev: [], live: false, buzzT: 0 });

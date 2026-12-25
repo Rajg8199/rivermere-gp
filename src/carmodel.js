@@ -7,7 +7,7 @@ import { Kit, Shade, lathe, join, turn } from './shape.js';
 import { TEAMS } from './spec.js';
 import { weatherize, W } from './sky.js';
 export { FX, RX, WR, LAMP };
-const col = c => new THREE.Color(c), COMPOUND = { soft: '#e8201c', medium: '#ffc61a', hard: '#f1f1ee', wet: '#1f7bff' }, WHEELS = [[FX, FZ, 0.3], [RX, RZ, 0.4]];
+const col = c => new THREE.Color(c), COMPOUND = { soft: '#e8201c', medium: '#ffc61a', hard: '#f1f1ee', inter: '#1fae4b', wet: '#1f7bff' }, WHEELS = [[FX, FZ, 0.3], [RX, RZ, 0.4]];
 export const compoundColour = c => COMPOUND[c];
 
 // ---- one material for the whole car. Each point says how rough, how metallic and how lacquered it is, and whether it is paint or carbon fibre
@@ -103,7 +103,7 @@ export class Wheels {
   begin() { for (const o of this.all) o.count = 0; }
   add(view, steer, compound, heat) {
     if (view.custom && !view.was) { view.custom.pose(view, steer); return; } // a loaded model brings its own wheels
-    const far = view.far ? 1 : 0, fast = Math.min(1, Math.max(0, (Math.abs(view.speed || 0) - 5) / 9)), wet = compound === 'wet' ? 1 : 0, colour = this.colors[compound], put = (o, m) => { const i = o.count++; o.setMatrixAt(i, m); return i; }; this.c.setRGB(heat * heat * 1.1, heat ** 3 * 0.24, heat ** 5 * 0.03);
+    const far = view.far ? 1 : 0, fast = Math.min(1, Math.max(0, (Math.abs(view.speed || 0) - 5) / 9)), wet = compound === 'wet' ? 1 : compound === 'inter' ? 0.55 : 0, colour = this.colors[compound], put = (o, m) => { const i = o.count++; o.setMatrixAt(i, m); return i; }; this.c.setRGB(heat * heat * 1.1, heat ** 3 * 0.24, heat ** 5 * 0.03);
     WHEELS.forEach(([x, z], ax) => [1, -1].forEach((s, j) => {
       const A = this.axles[ax], st = ax ? 0 : steer; this.e.set(0, -st, -view.spin); this.q.makeRotationFromEuler(this.e); this.q.setPosition(x, WR + (view.lift ? view.lift[ax * 2 + (s > 0 ? 1 : 0)] : 0), s * z); this.m.multiplyMatrices(view.root.matrixWorld, this.q);
       const i = put(A.tyre[far], this.m), g = A.tyre[far].geometry; g.attributes.print.setXYZ(i, colour.r, colour.g, colour.b); g.attributes.look.setXYZ(i, wet, fast, view.worn || 0); put(A.rim[view.team][far], this.m); put(A.drum, this.m); if (heat > 0.02) A.glow.setColorAt(put(A.glow, this.m), this.c);

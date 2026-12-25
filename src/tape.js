@@ -1,6 +1,6 @@
 import { clamp, lerp } from './spec.js';
 // Records where every car was, twenty times a second, and picks the moments worth showing again.
-const KEYS = ['x', 'z', 'h', 's', 'd', 'v', 'steer', 'brake', 'throttle', 'rpm', 'gear', 'slide', 'spin', 'surf', 'latG', 'slopeAlong', 'battery', 'smoke', 'lock'], K = KEYS.length + 7, RATE = 1 / 20, COMP = ['soft', 'medium', 'hard', 'wet'], turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const KEYS = ['x', 'z', 'h', 's', 'd', 'v', 'steer', 'brake', 'throttle', 'rpm', 'gear', 'slide', 'spin', 'surf', 'latG', 'slopeAlong', 'battery', 'smoke', 'lock'], K = KEYS.length + 7, RATE = 1 / 20, COMP = ['soft', 'medium', 'hard', 'wet', 'inter'], turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 export class Tape {
   constructor(race) { this.race = race; this.n = race.cars.length; this.t = []; this.f = []; this.w = []; this.next = 0; this.marks = []; }
   record() {

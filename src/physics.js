@@ -164,7 +164,7 @@ export function stepPhysics(c, inp, dt, T, opt) {
 export function corners(c, dt, worn) { const t = c.tyre, q = c.toil; if (!q || t.t === undefined) return; const T = t.heat ||= [t.t, t.t, t.t, t.t], w = t.worn ||= [t.wear, t.wear, t.wear, t.wear], k = 1 - Math.exp(-dt * 0.5); let a = 0; for (let n = 0; n < 4; n++) { T[n] += ((t.t - 30) * (0.72 + 0.28 * q[n]) + 30 - T[n]) * k; a += T[n]; w[n] += worn * q[n]; } a = t.t - a / 4; const b = t.wear - (w[0] + w[1] + w[2] + w[3]) / 4; for (let n = 0; n < 4; n++) { T[n] += a; w[n] = clamp(w[n] + b, 0, 1); } }
 
 // Tyre temperature: worked tyres heat up, air cools them. 80 to 112 degrees is the happy range.
-export function heatTyre(c, dt) { const t = c.tyre; t.t ??= 88; const damp = c.sky ? Math.max(c.sky.wet, c.sky.snow) : 0; t.t = clamp(t.t + dt * (2.9 * (t.c === 'wet' ? 1.35 - 0.45 * damp : 1 - 0.12 * damp) * Math.min(2.6, c.tyreWork || 0) - (t.t - 30) * 0.034), 30, 145); }
+export function heatTyre(c, dt) { const t = c.tyre; t.t ??= 88; const damp = c.sky ? Math.max(c.sky.wet, c.sky.snow) : 0; t.t = clamp(t.t + dt * (2.9 * (t.c === 'wet' ? 1.35 - 0.45 * damp : t.c === 'inter' ? 1.17 - 0.29 * damp : 1 - 0.12 * damp) * Math.min(2.6, c.tyreWork || 0) - (t.t - 30) * 0.034), 30, 145); }
 
 export function gearbox(c, dt, manual = false, ask = 0) {
   const v = Math.max(0, c.vx ?? c.v), top = 7;
