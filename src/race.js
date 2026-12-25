@@ -1,6 +1,7 @@
 import { CAR, TEAMS, EVEN, TYRES, levelOf, skillAt, clamp, lerp, rng } from './spec.js';
 import { HALF, PIT } from './track.js';
 import { stepPhysics, gearbox, gripOf, maxSteer, suspend, downforce, heatTyre, corners } from './physics.js';
+import { tuneOf } from './setup.js';
 import { stepRail, place } from './ai.js';
 import { stepLoose, lose, planFailures } from './trouble.js';
 import { Forecast } from './forecast.js';
@@ -29,7 +30,7 @@ export class Race {
         tyre: { c: c.isPlayer ? o.tyre : comps[Math.floor(this.rnd() * 3)], wear: 0 }, nextTyre: 'medium', total: 0, lapT: 0, laps: [], best: null, hist: [], done: false, rail: !c.isPlayer, start: i,
       });
     });
-    this.me = this.cars.find(c => c.isPlayer); this.me.nextTyre = this.sky.wetTyres ? 'wet' : o.tyre === 'medium' ? 'hard' : 'medium';
+    this.me = this.cars.find(c => c.isPlayer); if (o.setup && !['trial', 'drift'].includes(o.mode)) this.me.tune = tuneOf(o.setup); /* time trials and drift challenges are driven in equal cars */ this.me.nextTyre = this.sky.wetTyres ? 'wet' : o.tyre === 'medium' ? 'hard' : 'medium';
     if (o.mode === 'race') {
       this.phase = 'grid'; this.lights = 0; this.lightT = -1.6; this.hold = 0.5 + this.rnd() * 1.6;
       this.cars.forEach((c, i) => { c.total = -12 - i * 9; c.s = L + c.total; c.d = i % 2 ? 2.6 : -2.6; place(c, track, 0, true); c.canDrive = false; });
@@ -98,7 +99,7 @@ export class Race {
       if (same && Math.abs(i) > 0.3) st = Math.sign(i) * Math.max(Math.abs(st), Math.min(1, Math.abs(i) * 1.17) ** 2); // a held key reaches full lock
       e.steer = clamp(st, -1, 1);
     }
-    if (this.help > 1) { const V = T.vAt(c.s + c.v * 0.14, gripOf(c)) * (0.86 - 0.014 * Math.min(6, Math.abs(c.d - T.lerpAt(T.line, c.s + c.v * 0.14)))) * (1 - 0.1 * c.damage); if (c.v > V) { e.throttle = 0; e.brake = Math.max(e.brake, clamp((c.v - V) / 4, 0.1, 1)); } }
+    if (this.help > 1) { const V = T.vAt(c.s + c.v * 0.14, gripOf(c) * (1 + Math.min(0, (c.tune?.aero ?? 1) - 1) * 0.62)) * (0.86 - 0.014 * Math.min(6, Math.abs(c.d - T.lerpAt(T.line, c.s + c.v * 0.14)))) * (1 - 0.1 * c.damage); if (c.v > V) { e.throttle = 0; e.brake = Math.max(e.brake, clamp((c.v - V) / 4, 0.1, 1)); } }
     return e;
   }
   forecast(dt) { const S = this.sky, soon = S.due, was = this.fit ??= S.best; S.step(dt); if (this.mode !== 'race') return; if (soon !== null && soon > 20 && S.due !== null && S.due <= 20) this.say('rainSoon'); if (soon !== null && S.due === null) this.say('rain'); const now = this.fit = S.kind === 'mixed' ? S.best : was; if (now !== was) this.say('road', { word: S.word, best: now }); }

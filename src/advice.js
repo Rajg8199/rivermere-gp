@@ -1,9 +1,8 @@
 import { CAR, clamp, lerp, latMax } from './spec.js';
-import { gripOf } from './physics.js';
+import { gripOf, holdOf } from './physics.js';
 // What a good driver would do from here, at the speed the car has now: for every two metres of road ahead, 0 is full throttle, about 0.4 is holding the speed, 1 is braking hard.
 export const AHEAD = 112, STRIDE = 2;
 const raw = new Float32Array(AHEAD + 4);
-export const holdOf = c => gripOf(c) * (1 + ((c.car?.aero ?? 1) - 1) * 0.62); // more downforce counts for most of the corners, but not for the slow ones
 // pace: the share of the limit to aim for
 export function advise(c, T, pace = 0.92, out = new Float32Array(AHEAD)) {
   const g = gripOf(c), hold = holdOf(c), k = pace * (1 - 0.1 * (c.damage || 0)) * (1 - 0.05 * (c.sky ? Math.max(c.sky.wet, c.sky.snow) : 0)), power = CAR.power * 0.95 * (c.car?.power ?? 1); let v = Math.max(3, c.vs ?? c.v), next = T.vAt(c.s, hold) * k;

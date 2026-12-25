@@ -6,6 +6,8 @@ const SURF = [ // grip, rolling drag (m/s^2 at speed): tarmac, kerb, grass, grav
   { mu: 1, drag: 0 }, { mu: 0.95, drag: 0.2 }, { mu: 0.56, drag: 2.2 }, { mu: 0.44, drag: 7.5 },
 ];
 export const gripOf = c => tyreGrip(c.tyre) * (1 - 0.1 * c.damage) * (c.sky ? c.sky.grip(c.tyre.c) : 1); // c.sky: the weather this car is racing in
+// how much of the corner speeds the wings are worth: more downforce counts in most corners, but not in the slow ones
+export const holdOf = c => gripOf(c) * (1 + ((c.car?.aero ?? 1) * (c.tune?.aero ?? 1) - 1) * 0.62);
 // worn or overheated front tyres make the car push wide, tired rears make it loose. Above zero: the front pair grips better
 const pair = (t, a, b) => tyreGrip({ c: t.c, wear: (t.worn[a] + t.worn[b]) / 2, t: (t.heat[a] + t.heat[b]) / 2 }), balance = t => { if (!t.heat || !t.worn) return 0; const f = pair(t, 0, 1), r = pair(t, 2, 3); return clamp((f - r) / (f + r), -0.025, 0.025); };
 export function maxSteer(v, mu) { return Math.min(0.36, CAR.L * latMax(v, mu) / Math.max(v * v, 30) + 0.042); }
@@ -39,7 +41,7 @@ export function suspend(c, dt, T, dfF, dfR) {
     const s = c.s + WX[k] * ce - WZ[k] * se, d = c.d + WX[k] * se + WZ[k] * ce;
     u.surf[k] = T.surface(c.i, d); nb[k] = lerp(u.b[k], bumpAt(T, c.i, s, d), 0.55); vb[k] = clamp((nb[k] - u.b[k]) / dt, -2.2, 2.2);
   }
-  const h = dt / 2, ax = c.axr || 0, ay = c.latG || 0; let stop = 0;
+  const h = dt / 2, ax = c.axr || 0, ay = c.latG || 0, rise = c.tune?.ride || 0; let stop = 0;
   for (let n = 1; n <= 2; n++) {
     const comp = [0, 0, 0, 0]; let Fz = -dfF - dfR, My = CAR.m * ax * CAR.h - CAR.a * dfF + CAR.b * dfR, Mx = -CAR.m * ay * CAR.h;
     for (let k = 0; k < 4; k++) comp[k] = lerp(u.b[k], nb[k], n / 2) - (u.z + WX[k] * u.th - WZ[k] * u.ph);
@@ -48,7 +50,7 @@ export function suspend(c, dt, T, dfF, dfR) {
       u.f[k] = F; u.travel[k] = comp[k]; Fz += dF; My += WX[k] * dF; Mx -= WZ[k] * dF;
     }
     // the plank meets the road: a very stiff stop, and sparks
-    const cf = SUS.rideF + u.z + 1.1 * u.th - (nb[0] + nb[1]) / 2, cr = SUS.rideR + u.z - 1.3 * u.th - (nb[2] + nb[3]) / 2; u.clear = Math.min(cf, cr);
+    const cf = SUS.rideF + rise + u.z + 1.1 * u.th - (nb[0] + nb[1]) / 2, cr = SUS.rideR + rise + u.z - 1.3 * u.th - (nb[2] + nb[3]) / 2; u.clear = Math.min(cf, cr);
     if (cf < 0) { const F = Math.max(0, -cf * 1.3e6 - u.vz * 9e3); Fz += F; My += 1.1 * F; stop = Math.max(stop, -cf); }
     if (cr < 0) { const F = Math.max(0, -cr * 1.3e6 - u.vz * 9e3); Fz += F; My -= 1.3 * F; stop = Math.max(stop, -cr); }
     u.vz += Fz / SUS.m * h; u.vt += My / SUS.Iy * h; u.vp += Mx / SUS.Ix * h;
@@ -57,20 +59,20 @@ export function suspend(c, dt, T, dfF, dfR) {
   for (let k = 0; k < 4; k++) u.b[k] = nb[k];
   u.bottom = Math.max(u.bottom * Math.exp(-dt * 14), clamp(stop / 0.003, 0, 1)); return u;
 }
-export const downforce = c => CAR.cl * (c.car?.aero ?? 1) * (1 - 0.18 * c.damage) * (1 - 0.12 * (c.tow || 0)) * (c.drs ? 0.9 : 1) * c.v * c.v;
+export const downforce = c => CAR.cl * (c.car?.aero ?? 1) * (c.tune?.aero ?? 1) * (1 - 0.18 * c.damage) * (1 - 0.12 * (c.tow || 0)) * (c.drs ? 0.9 : 1) * c.v * c.v;
 
 // ---------------------------------------------------------------- the player's car
 export function stepPhysics(c, inp, dt, T, opt) {
   const { m, a, b, L } = CAR, v = Math.hypot(c.vx, c.vy), vx = c.vx, av = Math.max(Math.abs(vx), 0.1), dir = Math.sign(vx || 1), tow = c.tow || 0;
 
   // air: downforce grows as the car is pressed closer to the road and moves forward under braking
-  const old = c.sus, ground = 1 + 0.05 * clamp(-(old?.z || 0) / 0.03, 0, 1) - 0.012, bal = clamp(CAR.aeroFront - 3 * (old?.th || 0), 0.425, 0.475);
+  const old = c.sus, ground = 1 + 0.05 * clamp(-(old?.z || 0) / 0.03, 0, 1) - 0.012 - (c.tune?.ride || 0) * 6, bal = clamp(CAR.aeroFront - 3 * (old?.th || 0), 0.425, 0.475);
   const wild = c.wild || 0; // 1 while a rival has lost control: the safety nets below let go
-  const DF = downforce(c) * ground * (1 - 0.5 * wild), cd = CAR.cd * (1 + 0.12 * c.damage) * (1 - 0.2 * tow) * (c.drs ? 0.8 : 1);
+  const DF = downforce(c) * ground * (1 - 0.5 * wild), cd = CAR.cd * (c.tune?.drag ?? 1) * (1 + 0.12 * c.damage) * (1 - 0.2 * tow) * (c.drs ? 0.8 : 1);
   const u = suspend(c, dt, T, DF * bal, DF * (1 - bal)), k = 1 - Math.exp(-dt * 38);
 
   // grip: wheel loads from the springs, surface under each wheel, compound, wear and temperature
-  const g = gripOf(c), S = u.surf.map(q => SURF[q]), lean4 = balance(c.tyre), muF = CAR.mu * g * (1 + lean4) * (S[0].mu + S[1].mu) / 2, muR = CAR.mu * g * (1 - lean4) * (S[2].mu + S[3].mu) / 2, mu = (muF + muR) / 2;
+  const g = gripOf(c), S = u.surf.map(q => SURF[q]), lean4 = balance(c.tyre) + (c.tune?.lean || 0), muF = CAR.mu * g * (1 + lean4) * (S[0].mu + S[1].mu) / 2, muR = CAR.mu * g * (1 - lean4) * (S[2].mu + S[3].mu) / 2, mu = (muF + muR) / 2;
   c.Ff = lerp(c.Ff ?? u.f[0] + u.f[1], u.f[0] + u.f[1], k); c.Fr = lerp(c.Fr ?? u.f[2] + u.f[3], u.f[2] + u.f[3], k);
   const spread = (p, q) => 1.012 - 0.05 * Math.abs(p - q) / Math.max(400, p + q); // an unevenly loaded pair grips a little less
   // drift: the rear tyres are deliberately let go; the wheels counter-steer and the stick sets the angle
@@ -104,23 +106,23 @@ export function stepPhysics(c, inp, dt, T, opt) {
   c.lock = 0;
   if (brake > 0.02 && Math.abs(vx) > 0.2) {
     const bf = capF * Math.sqrt(Math.max(0.12, 1 - useF * useF * 0.7)), br = capR * Math.max(0.24, 1 - useR * useR) * (1 - clamp((Math.abs(ar) - 0.11) * (opt.tc ? 8 : 4), 0, opt.tc ? 0.9 : 0.6));
-    Fxf -= brake * bf * 0.95 * dir; Fxr -= brake * br * 0.86 * dir;
-    if (brake > 0.95 && useF > 0.75) c.lock = 0.6;
+    const sf = Math.min(1, 0.95 * (c.tune?.bf ?? 1)), sr = Math.min(1, 0.86 * (c.tune?.br ?? 1)); Fxf -= brake * bf * sf * dir; Fxr -= brake * br * sr * dir;
+    if (brake > 0.95 && useF > 0.75 - 2 * Math.max(0, sf - 0.95)) c.lock = 0.6;
   }
   const latF = Math.sqrt(Math.max(0.16, 1 - (Fxf / capF) ** 2)), latR = Math.sqrt(Math.max(0.1, 1 - (Fxr / capR) ** 2));
-  Fyf *= latF; Fyr *= opt.tc ? Math.max(latR, 0.82) : Math.max(latR, 0.72);
+  Fyf *= latF; Fyr *= (1 - brake * (c.tune?.loose || 0)) * (opt.tc ? Math.max(latR, 0.82) : Math.max(latR, 0.72));
   c.harvest = vx > 8 && !c.boosting && c.battery < 1 && (brake > 0.1 || thr < 0.1) ? 1 : 0;
   if (vx > 8 && !c.boosting) c.battery = Math.min(1, c.battery + dt * (brake > 0.1 ? 0.085 : thr < 0.1 ? 0.03 : 0.007));
 
   // everything pushing on the car
   const roll = clamp(v / 12, 0.15, 1) * m / 4, wheelDrag = S.map(q => q.drag * roll), dragSum = wheelDrag[0] + wheelDrag[1] + wheelDrag[2] + wheelDrag[3];
-  let Fx = Fxr + Fxf * Math.cos(steer) - Fyf * Math.sin(steer) - cd * v * vx - dir * Math.min(CAR.roll + dragSum + u.bottom * 700, Math.abs(vx) * m * 20) - m * G * (c.slopeAlong || 0);
+  let Fx = Fxr + Fxf * Math.cos(steer) - Fyf * Math.sin(steer) - cd * v * vx - dir * Math.min(CAR.roll + dragSum + u.bottom * (700 + 2e6 * Math.max(0, -(c.tune?.ride || 0))), Math.abs(vx) * m * 20) - m * G * (c.slopeAlong || 0);
   if (dr > 0.05) Fx += dr * Math.abs(Math.sin(beta)) * Math.abs(Fyr) * (thr > 0.3 ? 0.62 : 0.15); // power keeps a held drift alive
   if (Math.abs(vx) < 0.4 && thr < 0.05 && !reverse) Fx = -vx * m * 8;
   const Fy = Fyf * Math.cos(steer) + Fyr;
   let Mz = a * Fyf * Math.cos(steer) - b * Fyr + dir * 0.8 * (wheelDrag[1] + wheelDrag[3] - wheelDrag[0] - wheelDrag[2]); // a wheel on the grass tugs that way
   // stability help: nudge yaw towards what the steering is asking for
-  const rMax = latMax(v, mu) / Math.max(v, 4), rRef = clamp(vx * Math.tan(steer) / L, -rMax, rMax);
+  const rMax = latMax(v, mu) / Math.max(v, 4) * (1 + 1.6 * inp.brake * (c.tune?.loose || 0)), rRef = clamp(vx * Math.tan(steer) / L, -rMax, rMax);
   Mz += CAR.Iz * (opt.tc ? 11 : 6.5) * (rRef - c.r) * (v > 6 ? 1 : 0) * (1 - dr) * (1 - wild);
   if (dr > 0.05 && v > 8) { const aim = -inp.steer * (0.66 - 0.16 * clamp(v / 80, 0, 1)), rd = (Fy / m) / v + 3.4 * (beta - aim); Mz += CAR.Iz * 9 * dr * (clamp(rd, -2.4, 2.4) - c.r); }
   // catch the rear once it steps out further than the tyres can use

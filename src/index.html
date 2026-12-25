@@ -44,7 +44,7 @@
       <section class="side l"><h2>Car showroom</h2><p id="teamH">Choose your team</p><fieldset id="fTeam"><legend class="vh">Team</legend><div id="teams"></div></fieldset>
         <fieldset id="own"><legend>Your own car</legend><div class="acts"><button type="button" id="ownLoad">Load a GLB model</button><button type="button" id="ownTurn" hidden>Turn it around</button><button type="button" id="ownDrop" hidden>Use the team car</button></div><p id="ownT">Any .glb car works. It is resized to fit, and stays on this device.</p><input type="file" id="ownFile" accept=".glb,.gltf,model/gltf-binary" hidden></fieldset></section>
       <div id="spin"><div class="turn"><button type="button" id="spL" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><span>Drag to turn, scroll to zoom</span><button type="button" id="spR" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></div><div id="shots" role="group" aria-label="View"></div></div>
-      <section class="side r"><h2 id="teamN"></h2><p id="teamT"></p><dl id="figs" class="figs"></dl><fieldset id="fTyre"><legend>Tyre compounds</legend><div id="tyres"></div><p class="hint" id="tyreT"></p></fieldset></section>
+      <section class="side r"><h2 id="teamN"></h2><p id="teamT"></p><dl id="figs" class="figs"></dl><fieldset id="fTyre"><legend>Tyre compounds</legend><div id="tyres"></div><p class="hint" id="tyreT"></p></fieldset><fieldset id="fTune"><legend>Car setup</legend><div class="acts"><button type="button" id="openTune">Wings, balance and brakes</button></div><p class="hint" id="tuneT"></p></fieldset></section>
     </div>
 
     <div id="pane-track" class="pane" role="tabpanel" aria-labelledby="tab-track" hidden>
@@ -120,6 +120,9 @@
     <p id="drawn" role="status"></p>
   </div>
   <div class="acts"><button class="go" id="lookOk">Done</button></div></dialog>
+<dialog id="tune"><h2 id="tuneN"></h2><p class="hint" id="tuneW"></p>
+  <div class="cols"><div class="opts" id="tuneL"></div><div><dl class="figs" id="tuneF"></dl><p class="hint">Measured on a test road with fresh soft tyres. The small numbers are the difference from the standard car.</p></div></div>
+  <div class="acts"><button class="go" id="tuneOk">Done</button><button type="button" id="tuneA">Engineer&#8217;s setup</button><button type="button" id="tuneP">Standard</button></div></dialog>
 <dialog id="sound"><h2>Sound and music</h2>
   <div class="cols even"><div class="opts" id="sndL">
     <fieldset><legend>Engine</legend><div class="seg" id="engs"></div><p class="hint" id="engT"></p></fieldset>
