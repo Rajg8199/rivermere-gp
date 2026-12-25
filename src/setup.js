@@ -15,7 +15,7 @@ export const ADVICE = {
   meridian: { dry: [A(-2, -2, 0, -1), A(-2, -2, 0, -1)], wet: [A(0, -2, 0, -2), A(1, -2, 0, -2)] },
   zahra: { dry: [A(-2, -2, 0, -1), A(-2, -2, 0, 0)], wet: [A(4, -2, 0, -1), A(3, -2, 0, -1)] },
   kessel: { dry: [A(0, -2, 0, -2), A(0, -2, 0, -1)], wet: [A(5, -2, 0, -3), A(5, -2, 0, -2)] },
-  thornwick: { dry: [A(2, -2, 0, 0), A(-1, -2, 0, 0)], wet: [A(5, -2, 0, -3), A(4, -2, 0, 0)] },
+  thornwick: { dry: [A(-2, -2, 0, 0), A(-2, -2, 0, 0)], wet: [A(0, -2, 0, 0), A(0, -2, 0, 0)] },
 };
 export const adviceFor = p => ADVICE[p.track]?.[p.sky === 'rain' || p.sky === 'snow' ? 'wet' : 'dry'][p.reverse ? 1 : 0] || PLAIN;
 export const clean = s => Object.fromEntries(Object.keys(PLAIN).map(k => [k, clamp(Math.round(Number(s?.[k]) || 0), -5, 5)]));
