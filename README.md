@@ -2,6 +2,8 @@
 
 A 3D formula racing game that runs in the browser and as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2 MB that also works offline.
 
+**[Play it in your browser](https://rivermere-gp.vercel.app)**
+
 ![Racing at Rivermere at sunset](docs/race.jpg)
 
 ## Circuits
