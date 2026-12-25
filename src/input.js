@@ -3,10 +3,11 @@ import { clamp } from './spec.js';
 const PAD = { 0: 'PadA', 1: 'PadB', 2: 'KeyE', 3: 'KeyC', 4: 'KeyZ', 5: 'KeyX', 8: 'KeyR', 9: 'PadStart', 12: 'PadUp', 13: 'PadDown', 14: 'PadLeft', 15: 'PadRight' };
 export class Input {
   constructor() {
-    Object.assign(this, { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, back: false, drs: false, gear: 0, manual: false, keys: new Set(), touch: {}, hits: [], pad: false, prev: [], live: false, buzzT: 0 });
+    Object.assign(this, { steer: 0, throttle: 0, brake: 0, boost: false, drift: false, back: false, drs: false, gear: 0, manual: false, keys: new Set(), touch: {}, hits: [], pad: false, prev: [], live: false, buzzT: 0, map: null });
     const use = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
-    addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (this.live && use.includes(e.code)) e.preventDefault(); if (!e.repeat) this.hits.push(e.code); this.keys.add(e.code); });
-    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    const std = e => this.map?.has(e.code) ? this.map.get(e.code) : e.code; // the player's own keys stand in for the standard ones
+    addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; const c = std(e); if (this.live && (use.includes(e.code) || (c && this.map?.has(e.code)))) e.preventDefault(); if (!c) return; if (!e.repeat) this.hits.push(c); this.keys.add(c); });
+    addEventListener('keyup', e => { const c = std(e); if (c) this.keys.delete(c); }); addEventListener('blur', () => this.keys.clear());
   }
   clear() { this.steer = this.throttle = this.brake = 0; this.drs = false; this.gear = 0; this.touch = {}; }
   device() { return navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) || null : null; }

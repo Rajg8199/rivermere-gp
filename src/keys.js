@@ -1,0 +1,31 @@
+// Choosing your own keys. The rest of the game only knows the standard keys: whatever the player presses is turned into one of those first.
+// No page code in the upper half, so the tests can use it.
+export const ACTIONS = {
+  gas: ['Accelerate', 'KeyW', 'ArrowUp'], brake: ['Brake and reverse', 'KeyS', 'ArrowDown'], left: ['Steer left', 'KeyA', 'ArrowLeft'], right: ['Steer right', 'KeyD', 'ArrowRight'], boost: ['ERS boost', 'ShiftLeft', 'ShiftRight'], drift: ['Drift', 'Space', null], drs: ['DRS wing', 'KeyE', null], up: ['Gear up', 'KeyX', 'KeyL'],
+  down: ['Gear down', 'KeyZ', 'KeyK'], pit: ['Pit stop', 'KeyP', null], view: ['Change view', 'KeyC', null], back: ['Look back', 'KeyV', null], reset: ['Back on track', 'KeyR', null], line: ['Racing line', 'KeyG', null], music: ['Music on or off', 'KeyM', null],
+};
+const LOCKED = /^(Escape|Enter|NumpadEnter|Tab|CapsLock|Meta|Control|Alt|Context|OS|F\d|Digit[1-5]$|Fn)/; // the menus, the tyres and the system need these
+export const taken = code => !code || LOCKED.test(code);
+// what each action listens to: two keys at most, the player's choice or the standard ones
+export const bindings = own => Object.fromEntries(Object.entries(ACTIONS).map(([k, [, a, b]]) => [k, Array.isArray(own?.[k]) ? [own[k][0] || null, own[k][1] || null] : [a, b]]));
+// from the key on the keyboard to the standard one it stands for; null for a standard key that now does nothing
+export function translate(own) { if (!own) return null; const b = bindings(own), m = new Map(); for (const [, a, c] of Object.values(ACTIONS)) for (const q of [a, c]) if (q) m.set(q, null); for (const k in b) b[k].forEach((q, i) => { if (q) m.set(q, ACTIONS[k][1 + i] || ACTIONS[k][1]); }); return m; }
+// gives an action a key. Any other action that used it lets go, and is named in the answer
+export function assign(own, k, i, code) { const b = bindings(own); let lost = null; if (code) for (const q in b) b[q] = b[q].map((c, j) => { if (c !== code || (q === k && j === i)) return c; if (q !== k) lost = q; return null; }); b[k][i] = code; if (!b[k][0]) b[k] = [b[k][1], null]; const plain = Object.entries(ACTIONS).every(([q, [, a, c]]) => b[q][0] === a && b[q][1] === c); return { own: plain ? null : b, lost: lost && !b[lost].some(Boolean) ? lost : null }; }
+const WORDS = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', Backspace: 'Backspace', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'Page up', PageDown: 'Page down', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: '\u2019', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', IntlBackslash: '<' };
+// how a key is written. seen: what the player's keyboard really prints on it, noted down when it was chosen
+export const keyName = (code, seen) => !code ? 'None' : seen?.[code] || WORDS[code] || code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Number pad ');
+// for a sentence: "W or the up arrow"
+export const spoken = (own, k, seen) => { const l = bindings(own)[k].filter(Boolean).map(c => /^Arrow/.test(c) ? 'the ' + keyName(c).toLowerCase() : keyName(c, seen)); if (k === 'boost' && l.length === 2 && l.every(q => /Shift/.test(q))) return 'Shift'; return l.join(' or ') || 'the key you chose'; };
+
+// ---- the list in the settings
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+export function setupKeys({ save, store, inp, changed }) {
+  const $ = id => document.getElementById(id); let wait = null; const use = () => { inp.map = translate(save.keys); changed(); }, say = t => { $('keyT').textContent = t; }, idle = 'Choose a key to change it.';
+  const fill = () => { const b = bindings(save.keys), at = document.activeElement?.dataset?.slot; $('keyL').replaceChildren(...Object.entries(ACTIONS).map(([k, [name]]) => { const li = el('li'), row = el('span'); li.append(el('b', name), row); [0, 1].forEach(i => { const q = el('button', b[k][i] ? keyName(b[k][i], save.keyNames) : i ? 'Add' : 'None', b[k].some(Boolean) || i ? '' : 'bad'); q.type = 'button'; q.dataset.slot = k + i; q.setAttribute('aria-label', `${name}, ${i ? 'second' : 'first'} key: ${b[k][i] ? keyName(b[k][i], save.keyNames) : 'none'}`); q.onclick = () => listen(k, i, q); row.append(q); }); return li; })); if (at) $('keyL').querySelector(`[data-slot=${at}]`)?.focus(); $('keyReset').disabled = !save.keys; };
+  const stop = () => { wait = null; removeEventListener('keydown', hear, true); fill(); }, listen = (k, i, q) => { if (wait) stop(); wait = { k, i }; const now = $('keyL').querySelector(`[data-slot=${k + i}]`); now.textContent = 'Press a key'; now.classList.add('on'); say(`Press the key for ${ACTIONS[k][0].replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase())}. Escape leaves it as it is${i ? ', Backspace takes it away' : ''}.`); addEventListener('keydown', hear, true); };
+  const hear = e => { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat || !wait) return; const { k, i } = wait; if (e.code === 'Escape') { stop(); return say(idle); } if (e.code === 'Backspace' && i) { const r = assign(save.keys, k, i, null); save.keys = r.own; store(); stop(); use(); return say(`${ACTIONS[k][0]} has one key now.`); } if (taken(e.code)) return say('The game needs that key itself. Choose another one.');
+    const r = assign(save.keys, k, i, e.code); save.keys = r.own; if (/^(Key|Intl|Semi|Quote|Bracket|Comma|Period|Slash|Back|Minus|Equal)/.test(e.code) && e.key?.length === 1) (save.keyNames ||= {})[e.code] = e.key.toUpperCase(); store(); stop(); use(); say(r.lost ? `${ACTIONS[r.lost][0]} used that key, and has none now.` : `${ACTIONS[k][0]}: ${keyName(e.code, save.keyNames)}.`); };
+  $('openKeys').onclick = () => { say(idle); fill(); $('keys').showModal(); }; $('keyOk').onclick = () => $('keys').close(); $('keys').addEventListener('close', () => { if (wait) stop(); }); $('keyReset').onclick = () => { save.keys = null; store(); fill(); use(); say('The standard keys are back.'); $('keyOk').focus(); };
+  inp.map = translate(save.keys); return { fill };
+}

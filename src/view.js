@@ -15,6 +15,7 @@ import { Guide } from './guide.js';
 import { Debris } from './debris.js';
 import { Crew } from './crew.js';
 import { Mirrors } from './mirrors.js';
+import { LensBlur } from './blur.js';
 import { PaceCar } from './pacecar.js';
 import { TEAMS, GRIDS, clamp, lerp, smooth } from './spec.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // steady lights for anyone who asked for less motion
@@ -33,7 +34,7 @@ export class View {
     this.views = []; const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); this.time = 0; this.setTrack(T);
     // bright light needs more than eight bits a colour. Eleven are enough, and cost half the work of sixteen when the edges are smoothed; older machines that cannot do it get sixteen
     const gl = r.getContext(), lean = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || [])].includes(4), rt = new THREE.WebGLRenderTarget(4, 4, { ...(lean ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.renderTarget1.samples = 0; this.comp.renderTarget1.depthBuffer = false;
-    const main = () => this.comp.renderTarget2; this.comp.addPass(this.stage = new RenderPass(this.scene, this.cam)); this.mist = new SprayPass(this.spray, this, main); this.comp.addPass(this.mist); this.haze = new SprayPass(this.smoke, this, main, true); this.comp.addPass(this.haze); this.grab = new Grab(this.cam, main); this.comp.addPass(this.grab);
+    const main = () => this.comp.renderTarget2; this.comp.addPass(this.stage = new RenderPass(this.scene, this.cam)); this.mist = new SprayPass(this.spray, this, main); this.comp.addPass(this.mist); this.haze = new SprayPass(this.smoke, this, main, true); this.comp.addPass(this.haze); this.grab = new Grab(this.cam, main); this.comp.addPass(this.grab); this.blur = new LensBlur(this.cam, main); this.comp.addPass(this.blur);
     this.lens = this.finish = new Finish(this, main); this.comp.addPass(this.finish);
     this.setLook(...look); this.quality('high'); addEventListener('resize', () => this.size());
   }

@@ -93,6 +93,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
 
     /// Keeps the screen awake while a race is on, for players with a controller, and puts the pointer away.
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let picture = message.body as? [String: String], let name = picture["save"], let data = picture["data"].flatMap({ Data(base64Encoded: $0) }) { return keep(data, name) }
         guard let state = message.body as? String else { return }
         #if TESTING
         if state.hasPrefix("test:") { return act(state.split(separator: ":").map(String.init)) }
@@ -101,6 +102,23 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         if racing, awake == nil { awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled], reason: "A race is on") }
         if !racing, let token = awake { ProcessInfo.processInfo.endActivity(token); awake = nil }
         if state == "play" { NSCursor.setHiddenUntilMouseMoves(true) }
+    }
+
+    /// A photograph taken in the game: the player says where it should go.
+    private func keep(_ picture: Data, _ name: String) {
+        #if TESTING
+        print("PHOTO \(name) \(picture.count) bytes, starts \(picture.prefix(3).map { String(format: "%02x", $0) }.joined())"); fflush(stdout)
+        return
+        #else
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [.jpeg]
+        panel.directoryURL = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first
+        panel.beginSheetModal(for: window) { answer in
+            guard answer == .OK, let url = panel.url else { return }
+            do { try picture.write(to: url) } catch { NSAlert(error: error).beginSheetModal(for: self.window) }
+        }
+        #endif
     }
 
     /// The game never leaves its own page.

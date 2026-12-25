@@ -1,5 +1,6 @@
 import { TEAMS, TYRES, clamp } from './spec.js';
 import { drawMap, drawClimb, boxOf, fit } from './charts.js';
+import { bindings, keyName, spoken } from './keys.js';
 export const $ = id => document.getElementById(id);
 export const fmt = t => t == null || !Number.isFinite(t) ? '-' : `${Math.floor(t / 60)}:${(t % 60).toFixed(3).padStart(6, '0')}`;
 export const ord = n => ['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th';
@@ -9,7 +10,7 @@ const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).
 export const badge = c => { const i = document.createElement('i'); i.className = 'tm'; i.style.setProperty('--c', c); return i; };
 // what a new player needs to know, for whatever they are holding: the keys or buttons, then what they do
 const ARROW = { up: 'M12 20V5m-6 6 6-6 6 6', down: 'M12 4v15m-6-6 6 6 6-6', left: 'M20 12H5m6-6-6 6 6 6', right: 'M4 12h15m-6-6 6 6-6 6' }, CONTROLS = {
-  keys: [[['W', 'up'], 'Go'], [['S', 'down'], 'Brake'], [['A', 'D', 'left', 'right'], 'Steer'], [['Shift'], 'Boost'], [['Space'], 'Drift'], [['Esc'], 'All controls']],
+  keys: [], // filled in from the player's own keys, see keysAre
   touch: [], // the buttons on the screen already say what they do
   pad: [[['Right trigger'], 'Go'], [['Left trigger'], 'Brake'], [['Left stick'], 'Steer'], [['A'], 'Boost'], [['B'], 'Drift'], [['Menu'], 'All controls']],
 }, REVS = 14, SHIFT = [7400, 11500];
@@ -32,6 +33,8 @@ export class UI {
   // the race engineer, in writing; null ends the call
   radio(text) { this.set('radioT', text || ''); this.hide('radio', !text); }
   flag(kind, text) { this.hide('flag', !kind); if (kind) { this.cls('flag', kind); this.set('flagT', text); } }
+  // own, seen: the keys the player has chosen, and what is printed on them
+  keysAre(own, seen) { const b = bindings(own), cap = (...l) => l.flatMap(k => b[k]).filter(Boolean).map(c => /^Arrow/.test(c) ? c.slice(5).toLowerCase() : /^Shift/.test(c) ? 'Shift' : keyName(c, seen)).filter((c, i, a) => a.indexOf(c) === i); CONTROLS.keys = [[cap('gas'), 'Go'], [cap('brake'), 'Brake'], [[...cap('left').slice(0, 1), ...cap('right').slice(0, 1), ...cap('left').slice(1), ...cap('right').slice(1)], 'Steer'], [cap('boost'), 'Boost'], [cap('drift'), 'Drift'], [['Esc'], 'All controls']]; this.taught = null; this.sayDrift = `Hold ${spoken(own, 'drift', seen)} and steer`; }
   // the controls, shown to somebody who has not driven yet; null puts them away
   teach(t) {
     const k = t ? [t.by, t.title, t.now, t.drift, t.guide].join() : ''; if (this.taught === k) return; this.taught = k; $('teach').hidden = !t; document.querySelector('#touch [data-t=gas]').classList.toggle('ok', !!t?.now); if (!t) return; $('teachT').textContent = t.title; $('teach').className = t.now ? 'now' : ''; $('teachG').hidden = !t.guide;
@@ -91,7 +94,7 @@ export class UI {
     const txt = c.pit?.phase === 'stop' ? `Stopped ${(c.pit.total - c.pit.t).toFixed(1)} s, ${c.pit.t > c.pit.total - (c.pit.pen || 0) ? `serving ${c.pit.pen} s penalty` : `fitting ${TYRES[c.nextTyre].name.toLowerCase()}`}` : c.pit ? 'Pit lane limiter on' : c.wantPit ? `Pit this lap for ${TYRES[c.nextTyre].name.toLowerCase()}. ${this.keysOf.pit}` : ''; this.hide('pit', !txt); if (txt) this.set('pit', txt);
   }
   often1(r, c) { // alone on the circuit
-    this.cls('posD', ''); const d = c.drift; if (r.mode === 'drift') { this.set('lapN', 'Drift challenge'); this.set('posD', d?.best ? `Best drift ${num(d.best)}` : 'Hold Space and steer'); } else { this.set('lapN', c.total < 0 ? 'Out lap' : `Lap ${r.lapOf(c) + 1}`); this.set('posD', r.ghost ? `Chasing ${fmt(r.ghost.time)}` : 'Set the first time'); }
+    this.cls('posD', ''); const d = c.drift; if (r.mode === 'drift') { this.set('lapN', 'Drift challenge'); this.set('posD', d?.best ? `Best drift ${num(d.best)}` : this.sayDrift); } else { this.set('lapN', c.total < 0 ? 'Out lap' : `Lap ${r.lapOf(c) + 1}`); this.set('posD', r.ghost ? `Chasing ${fmt(r.ghost.time)}` : 'Set the first time'); }
   }
   goal(r, c, g) { // the clock that matters in an elimination or a drift challenge
     if (r.mode === 'drift') { const t = Math.ceil(r.left); this.set('gL', 'Time left'); this.set('gV', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`); this.set('gS', `${num(c.drift?.total || 0)} points`); this.cls('goal', t <= 10 ? 'hot' : ''); return; }

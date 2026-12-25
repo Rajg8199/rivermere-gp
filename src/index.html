@@ -108,11 +108,13 @@
   <div class="t"><button data-k="KeyC">View</button><button data-k="PitTap">Pit</button><button data-k="KeyR">Reset</button><button data-k="Escape">Pause</button></div>
 </div>
 
-<dialog id="pause"><h2>Paused</h2><div class="stack"><button class="go" id="resume">Resume</button><button id="restart">Restart session</button><button id="pSet">Controls and settings</button><button id="pSnd">Sound and music</button><button id="quit">Quit to menu</button></div></dialog>
+<dialog id="pause"><h2>Paused</h2><div class="stack"><button class="go" id="resume">Resume</button><button id="restart">Restart session</button><button id="pSet">Controls and settings</button><button id="pPhoto">Photo mode</button><button id="pSnd">Sound and music</button><button id="quit">Quit to menu</button></div></dialog>
 <dialog id="set"><h2>Controls and settings</h2>
-  <div class="cols"><dl class="keys"><div><dt>Drive</dt><dd>W A S D or arrow keys</dd></div><div><dt>Drift</dt><dd>Hold Space and steer</dd></div><div><dt>ERS boost</dt><dd>Hold Shift</dd></div><div><dt>DRS wing</dt><dd>E, when it lights up</dd></div><div><dt>Change view</dt><dd>C, or hold V to look back</dd></div><div><dt>Manual gears</dt><dd>Z down, X up</dd></div><div><dt>Pit stop</dt><dd>P, then 1 to 5 for soft, medium, hard, inter, wet</dd></div><div><dt>Back on track</dt><dd>R</dd></div><div><dt>Racing line</dt><dd>G</dd></div><div><dt>Music, pause</dt><dd>M, Esc</dd></div><div><dt>Skip a scene</dt><dd>Any key</dd></div><div><dt>Controller</dt><dd>Triggers and left stick. A ERS, B drift, X DRS, Y view, LB and RB gears, D&#8209;pad down to pit, left and right for the tyres</dd></div></dl>
+  <div class="cols"><div><dl class="keys" id="keyList"></dl><button type="button" id="openKeys">Choose your own keys</button></div>
   <div class="opts"><fieldset><legend>Driving help</legend><div class="seg" id="help"></div><p id="helpT"></p></fieldset><fieldset><legend>Racing line on the road</legend><div class="seg" id="guideSet"></div></fieldset><fieldset><legend>Gears</legend><div class="seg" id="gearSet"></div></fieldset><div class="pair"><fieldset><legend>Cinematic scenes</legend><div class="seg" id="cine"></div></fieldset><fieldset><legend>Safety car</legend><div class="seg" id="scSet"></div></fieldset></div><fieldset><legend>Engineer radio</legend><div class="seg" id="radioSet"></div></fieldset><fieldset><legend>Picture and sound</legend><div class="acts"><button type="button" id="sLook">Graphics</button><button type="button" id="sSnd">Sound and music</button></div></fieldset></div></div>
   <button class="go" id="setOk">Done</button></dialog>
+<dialog id="keys"><h2>Your keys</h2><p class="hint" id="keyT" role="status"></p><ul id="keyL"></ul>
+  <div class="acts"><button class="go" id="keyOk">Done</button><button type="button" id="keyReset">Standard keys</button></div></dialog>
 <dialog id="look"><h2>Graphics</h2>
   <div class="opts">
     <fieldset><legend>Detail</legend><div class="seg" id="gfx"></div><p class="hint" id="gfxT"></p></fieldset>
@@ -148,6 +150,10 @@
     <div id="pv"><button type="button" id="pvGo">Play preview</button><span id="pvT"></span><i class="meter"><u id="pvR"></u></i></div>
   </div></div>
   <div class="acts"><button class="go" id="sndOk">Done</button><button type="button" id="sndReset">Reset sound</button></div></dialog>
+<section id="photo" class="screen" hidden><div id="phPad"></div><i id="phFlash"></i>
+  <div id="phBar"><p class="hint" id="phHelp"></p>
+    <label for="phLens">Lens<output id="phLensV" for="phLens"></output><input type="range" id="phLens" min="14" max="200" step="1"></label><label for="phBlur">Blur behind<output id="phBlurV" for="phBlur"></output><input type="range" id="phBlur" min="0" max="10" step="0.5"></label><label for="phTilt">Tilt<output id="phTiltV" for="phTilt"></output><input type="range" id="phTilt" min="-30" max="30" step="1"></label>
+    <div class="acts"><button type="button" id="phCar"><small>Next car</small><span id="phWho"></span></button><button type="button" class="go" id="phSave">Save picture</button><button type="button" id="phOff">Back</button></div><p id="phDone" role="status"></p></div></section>
 <section id="res" class="screen" hidden><div class="sheet"><h2 id="rTitle"></h2><p id="rSub"></p><div class="scroll"><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table></div><div class="acts"><button class="go" id="rGo"></button><button id="rAlt"></button><button id="rMore" hidden>Watch the highlights</button></div></div></section>
 <div id="bars" aria-hidden="true"><i></i><i></i></div>
 <div id="card" role="status" hidden><b id="cTag"></b><div><strong id="cA"></strong><span id="cB"></span></div></div>
