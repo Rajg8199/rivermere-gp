@@ -1,4 +1,5 @@
 import { CAR, G, GEARS, clamp, lerp, latMax, tyreGrip } from './spec.js';
+import { leanOf } from './breakage.js';
 import { HALF } from './track.js';
 export { HALF };
 
@@ -72,7 +73,7 @@ export function stepPhysics(c, inp, dt, T, opt) {
   const u = suspend(c, dt, T, DF * bal, DF * (1 - bal)), k = 1 - Math.exp(-dt * 38);
 
   // grip: wheel loads from the springs, surface under each wheel, compound, wear and temperature
-  const g = gripOf(c), S = u.surf.map(q => SURF[q]), lean4 = balance(c.tyre) + (c.tune?.lean || 0), muF = CAR.mu * g * (1 + lean4) * (S[0].mu + S[1].mu) / 2, muR = CAR.mu * g * (1 - lean4) * (S[2].mu + S[3].mu) / 2, mu = (muF + muR) / 2;
+  const g = gripOf(c), S = u.surf.map(q => SURF[q]), lean4 = balance(c.tyre) + (c.tune?.lean || 0) + leanOf(c.lost), muF = CAR.mu * g * (1 + lean4) * (S[0].mu + S[1].mu) / 2, muR = CAR.mu * g * (1 - lean4) * (S[2].mu + S[3].mu) / 2, mu = (muF + muR) / 2;
   c.Ff = lerp(c.Ff ?? u.f[0] + u.f[1], u.f[0] + u.f[1], k); c.Fr = lerp(c.Fr ?? u.f[2] + u.f[3], u.f[2] + u.f[3], k);
   const spread = (p, q) => 1.012 - 0.05 * Math.abs(p - q) / Math.max(400, p + q); // an unevenly loaded pair grips a little less
   // drift: the rear tyres are deliberately let go; the wheels counter-steer and the stick sets the angle
@@ -145,12 +146,12 @@ export function stepPhysics(c, inp, dt, T, opt) {
   c.slide = clamp((Math.max(Math.abs(af), Math.abs(ar)) - 0.1) * 5, 0, 1) * clamp((v - 8) / 10, 0, 1);
 
   // walls: the four corners of the car meet them, so the nose stops at the wall and the tail can swing round into it
-  const lean = c.h - Math.atan2(tz, tx), se = Math.sin(lean), ce = Math.cos(lean); let over = 0, px = 0, pz = 0, sg = 1; c.wallHit = 0; c.wallT = (c.wallT ?? 9) + dt;
-  if (Math.abs(c.d) > Math.min(T.wl[c.i], T.wr[c.i]) - 3.5) for (let k = 0; k < 4; k++) { const X = k < 2 ? 2.85 : -2.3, Z = k & 1 ? 0.92 : -0.92, dk = c.d + X * se + Z * ce, o = Math.abs(dk) - (dk < 0 ? T.wl[c.i] : T.wr[c.i]) + 0.2; if (o > over) { over = o; px = X; pz = Z; sg = Math.sign(dk); } }
+  const lean = c.h - Math.atan2(tz, tx), se = Math.sin(lean), ce = Math.cos(lean); let over = 0, px = 0, pz = 0, sg = 1, touch = 0; c.wallHit = 0; c.wallT = (c.wallT ?? 9) + dt;
+  if (Math.abs(c.d) > Math.min(T.wl[c.i], T.wr[c.i]) - 3.5) for (let k = 0; k < 4; k++) { const X = k < 2 ? 2.85 : -2.3, Z = k & 1 ? 0.92 : -0.92, dk = c.d + X * se + Z * ce, o = Math.abs(dk) - (dk < 0 ? T.wl[c.i] : T.wr[c.i]) + 0.2; if (o > over) { over = o; px = X; pz = Z; sg = Math.sign(dk); touch = k; } }
   if (over > 0) {
     const nx = tz * sg, nz = -tx * sg, c2 = Math.cos(c.h), s2 = Math.sin(c.h), rx = px * c2 - pz * s2, rz = px * s2 + pz * c2, first = c.wallT > 0.35; c.wallT = 0; c.x += nx * over; c.z += nz * over; // n points back towards the track, r runs from the middle of the car to the corner that touched
     let ux = wx, uz = wz, w = c.r; const hit = -(ux * nx + uz * nz);
-    if (first && hit > 0) { const keep = 1 - clamp(hit * 0.022, 0.004, 0.55), along = ux * tx + uz * tz; ux -= tx * along * (1 - keep); uz -= tz * along * (1 - keep); if (hit > 2.5) { c.damage = clamp(c.damage + (hit - 2.5) * 0.022, 0, 1); c.wallHit = hit; } }
+    if (first && hit > 0) { const keep = 1 - clamp(hit * 0.022, 0.004, 0.55), along = ux * tx + uz * tz; ux -= tx * along * (1 - keep); uz -= tz * along * (1 - keep); if (hit > 2.5) { c.damage = clamp(c.damage + (hit - 2.5) * 0.022, 0, 1); c.wallHit = hit; c.wallAt = touch; } }
     const vn = (ux - w * rz) * nx + (uz + w * rx) * nz;
     if (vn < 0) { // a push at that corner: it stops the corner, slows the car and turns it along the wall
       const rn = rx * nz - rz * nx, j = -vn * 1.2 / (1 / m + rn * rn / CAR.Iz), sx = -nz, sz = nx, rt = rx * sz - rz * sx, vt = (ux - w * rz) * sx + (uz + w * rx) * sz, f = clamp(-vt / (1 / m + rt * rt / CAR.Iz), -0.3 * j, 0.3 * j);

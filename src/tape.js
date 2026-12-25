@@ -1,6 +1,6 @@
 import { clamp, lerp } from './spec.js';
 // Records where every car was, twenty times a second, and picks the moments worth showing again.
-const KEYS = ['x', 'z', 'h', 's', 'd', 'v', 'steer', 'brake', 'throttle', 'rpm', 'gear', 'slide', 'spin', 'surf', 'latG', 'slopeAlong', 'battery', 'smoke', 'lock'], K = KEYS.length + 7, RATE = 1 / 20, COMP = ['soft', 'medium', 'hard', 'wet', 'inter'], turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const KEYS = ['x', 'z', 'h', 's', 'd', 'v', 'steer', 'brake', 'throttle', 'rpm', 'gear', 'slide', 'spin', 'surf', 'latG', 'slopeAlong', 'battery', 'smoke', 'lock', 'lost'], K = KEYS.length + 7, RATE = 1 / 20, COMP = ['soft', 'medium', 'hard', 'wet', 'inter'], turn = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 export class Tape {
   constructor(race) { this.race = race; this.n = race.cars.length; this.t = []; this.f = []; this.w = []; this.next = 0; this.marks = []; }
   record() {
@@ -17,7 +17,7 @@ export class Tape {
   // puts every car, and the weather, back to where it was at time t
   show(t) {
     const T = this.t, L = this.race.track.length; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m] <= t) lo = m; else hi = m - 1; } const j = Math.min(lo + 1, T.length - 1), A = this.f[lo], B = this.f[j], q = j === lo ? 0 : clamp((t - T[lo]) / (T[j] - T[lo]), 0, 1); { const a = this.w[lo], b = this.w[j]; this.race.sky.now = a.map((v, i) => i < 3 ? lerp(v, b[i], q) : v); }
-    this.race.cars.forEach((c, i) => { const o = i * K, g = k => lerp(A[o + k], B[o + k], q), e = KEYS.length; KEYS.forEach((k, w) => { c[k] = g(w); }); c.px = c.pz = c.ph = undefined; c.h = turn(A[o + 2], B[o + 2], q); let ds = B[o + 3] - A[o + 3]; if (ds < -L / 2) ds += L; if (ds > L / 2) ds -= L; c.s = (A[o + 3] + ds * q + L) % L; c.gear = Math.round(A[o + 10]); c.surf = Math.round(A[o + 13]); c.vx = c.v; c.vy = 0; c.i = Math.floor(c.s / this.race.track.ds) % this.race.track.n;
+    this.race.cars.forEach((c, i) => { const o = i * K, g = k => lerp(A[o + k], B[o + k], q), e = KEYS.length; KEYS.forEach((k, w) => { c[k] = g(w); }); c.px = c.pz = c.ph = undefined; c.h = turn(A[o + 2], B[o + 2], q); let ds = B[o + 3] - A[o + 3]; if (ds < -L / 2) ds += L; if (ds > L / 2) ds -= L; c.s = (A[o + 3] + ds * q + L) % L; c.gear = Math.round(A[o + 10]); c.surf = Math.round(A[o + 13]); c.lost = A[o + KEYS.indexOf('lost')] | 0; c.vx = c.v; c.vy = 0; c.i = Math.floor(c.s / this.race.track.ds) % this.race.track.n;
       c.sus = { ...(c.sus || {}), z: g(e), th: g(e + 1), ph: g(e + 2), b: [0, 0, 0, 0], surf: [c.surf, c.surf, c.surf, c.surf], bottom: 0, vz: 0 }; c.drs = A[o + e + 3] > 0.5; c.gone = A[o + e + 4] > 0.5; c.tyre.c = COMP[A[o + e + 5]] || c.tyre.c; c.pit = A[o + e + 6] > 0.5 ? { phase: 'lane', lane: true } : null; c.boosting = false; c.wallHit = 0; });
   }
 }

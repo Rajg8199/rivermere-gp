@@ -6,6 +6,7 @@ import { tyreShape, rimShape } from './wheelshape.js';
 import { Kit, Shade, lathe, join, turn } from './shape.js';
 import { TEAMS } from './spec.js';
 import { weatherize, W } from './sky.js';
+import { partAt } from './breakage.js';
 export { FX, RX, WR, LAMP };
 const col = c => new THREE.Color(c), COMPOUND = { soft: '#e8201c', medium: '#ffc61a', hard: '#f1f1ee', inter: '#1fae4b', wet: '#1f7bff' }, WHEELS = [[FX, FZ, 0.3], [RX, RZ, 0.4]];
 export const compoundColour = c => COMPOUND[c];
@@ -42,6 +43,12 @@ export function carGeo(team, level) {
   if (q > 0.3) { const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); S.bake(b); S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2] }); if (level === 'near') { const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1] }); } } else soften(b);
   for (const g of [b, f]) g.computeBoundingSphere(); return shared.geo[k] = out;
 }
+// the same shell with some parts missing: it keeps all its points and leaves out the triangles that belong to those parts
+const tags = g => g.userData.tags ||= (() => { const P = g.attributes.position.array, I = g.index.array, t = new Uint16Array(I.length / 3); for (let i = 0; i < t.length; i++) { const [a, b, c] = [I[i * 3] * 3, I[i * 3 + 1] * 3, I[i * 3 + 2] * 3]; t[i] = partAt((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3); } return t; })();
+const sift = (g, keep) => { const T = tags(g), I = g.index.array, o = []; for (let i = 0; i < T.length; i++) if (keep(T[i])) o.push(I[i * 3], I[i * 3 + 1], I[i * 3 + 2]); const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(new THREE.BufferAttribute(new I.constructor(o), 1)); n.boundingSphere = g.boundingSphere?.clone() || null; return n; };
+const shellOf = (team, level, lost) => { const g = carGeo(team, level).body; return lost ? shared.geo[team + level + '-' + lost] ||= sift(g, t => !(t & lost)) : g; };
+// one part, to fly through the air: its shape, its middle and its size. The rear wing takes the flap with it
+export function pieceOf(team, bit) { return shared.pieces[team + '-' + bit] ||= (() => { const q = carGeo(team, 'near'), geo = sift(q.body, t => t === bit), P = geo.attributes.position.array, lo = [9, 9, 9], hi = [-9, -9, -9]; for (const i of geo.index.array) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i * 3 + k]); hi[k] = Math.max(hi[k], P[i * 3 + k]); } const mid = lo.map((v, k) => (v + hi[k]) / 2); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...mid), 1.2); return { skin: shared.skins[team], mid, size: Math.max(...lo.map((v, k) => hi[k] - v)) / 2, meshes: [[geo, 0, 0, 0], ...(bit === 64 ? [[q.flap, ...FLAP]] : [])] }; })(); }
 // far away, shade by height and by which way a surface faces
 const soften = g => { const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i++) C.array[i * 4 + 3] = 255 * Math.max(0.12, Math.min(1, 0.35 + 0.35 * N.getY(i) + 0.55 * P.getY(i))); };
 const wheelBlock = w => shared['wb' + w] ||= new Kit().add(lathe([[0.001, -w / 2], [WR, -w / 2], [WR, w / 2], [0.001, w / 2]], 32), '#000', [0, 0, 0, 0]).build();
@@ -54,7 +61,7 @@ function contactMap(g) {
   const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255 * Math.min(1, src[i] * 0.98); const t = new THREE.DataTexture(d, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 export function carMaterials(font) {
-  shared.font = font; shared.geo = {}; shared.driver = {}; shared.rims = {}; shared.skins = TEAMS.map(t => lacquer(livery(t, font, matchMedia('(pointer: coarse)').matches ? 0.5 : 1))); /* phones get paint at half size, which saves 80 MB */ shared.helmets = TEAMS.map(t => weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(t), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car')); shared.rubber = rubberMat(font); shared.led = led();
+  shared.font = font; shared.geo = {}; shared.pieces = {}; shared.driver = {}; shared.rims = {}; shared.skins = TEAMS.map(t => lacquer(livery(t, font, matchMedia('(pointer: coarse)').matches ? 0.5 : 1))); /* phones get paint at half size, which saves 80 MB */ shared.helmets = TEAMS.map(t => weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(t), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car')); shared.rubber = rubberMat(font); shared.led = led();
   shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()];
   for (let i = 0; i < TEAMS.length; i++) carGeo(i, 'near');
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
@@ -75,7 +82,7 @@ export class CarView {
     this.flap = new THREE.Group(); this.flap.position.set(...FLAP); shell.add(this.flap);
     this.levels = this.names.map(k => { const g = carGeo(team, k), a = mk(g.body, skin), b = mk(g.flap, skin, this.flap); a.visible = b.visible = false; return [a, b]; });
     // plainer shapes that only the sun sees, for the shadow
-    const far = carGeo(team, 'far'), ghost = (g, to) => { const s = new THREE.Mesh(shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); }; ghost(carGeo(team, 'mid').body, shell); ghost(far.flap, this.flap);
+    const far = carGeo(team, 'far'), bare = g => shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), ghost = (g, to) => { const s = new THREE.Mesh(bare(g), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); return s; }; this.bare = bare; this.lost = 0; this.dark = ghost(carGeo(team, 'mid').body, shell); ghost(far.flap, this.flap);
     const d = driverGeo(team); this.driver = new THREE.Group(); shell.add(this.driver); mk(d.driver, skin, this.driver); mk(shared.helmetG, shared.helmets[team], this.driver).position.set(...HEAD);
     this.wheel = mk(d.wheel, skin); this.wheel.position.set(...HANDS); this.wheel.rotation.order = 'ZXY'; this.wheel.rotation.z = -0.32;
     // the second car of each team carries a yellow camera, as in the real thing
@@ -85,6 +92,8 @@ export class CarView {
   }
   // 0 is the most detailed shape this view has
   lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.levels.forEach(([a, b], k) => { a.visible = b.visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
+  // take parts off, or put them all back: lost holds one bit for each missing part, as in breakage.js
+  strip(lost) { this.lost = lost; this.levels.forEach(([a], i) => { a.geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); }
   get far() { return this.level >= this.levels.length - 1; }
   // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two
   detail(px) { const edge = this.names.length > 3 ? [0, 95, 34] : [95, 34], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
@@ -105,9 +114,9 @@ export class Wheels {
     if (view.custom && !view.was) { view.custom.pose(view, steer); return; } // a loaded model brings its own wheels
     const far = view.far ? 1 : 0, fast = Math.min(1, Math.max(0, (Math.abs(view.speed || 0) - 5) / 9)), wet = compound === 'wet' ? 1 : compound === 'inter' ? 0.55 : 0, colour = this.colors[compound], put = (o, m) => { const i = o.count++; o.setMatrixAt(i, m); return i; }; this.c.setRGB(heat * heat * 1.1, heat ** 3 * 0.24, heat ** 5 * 0.03);
     WHEELS.forEach(([x, z], ax) => [1, -1].forEach((s, j) => {
-      const A = this.axles[ax], st = ax ? 0 : steer; this.e.set(0, -st, -view.spin); this.q.makeRotationFromEuler(this.e); this.q.setPosition(x, WR + (view.lift ? view.lift[ax * 2 + (s > 0 ? 1 : 0)] : 0), s * z); this.m.multiplyMatrices(view.root.matrixWorld, this.q);
+      const A = this.axles[ax], n = ax * 2 + (s > 0 ? 1 : 0), broken = view.askew === n, st = (ax ? 0 : steer) + (broken ? s * 0.5 : 0), tilt = broken ? s * 0.42 : 0, X = x - (broken ? 0.12 : 0), Y = WR + (view.lift ? view.lift[n] : 0) - (broken ? 0.03 : 0), Z = s * (z + (broken ? 0.1 : 0)); this.e.set(tilt, -st, -view.spin); this.q.makeRotationFromEuler(this.e); this.q.setPosition(X, Y, Z); this.m.multiplyMatrices(view.root.matrixWorld, this.q);
       const i = put(A.tyre[far], this.m), g = A.tyre[far].geometry; g.attributes.print.setXYZ(i, colour.r, colour.g, colour.b); g.attributes.look.setXYZ(i, wet, fast, view.worn || 0); put(A.rim[view.team][far], this.m); put(A.drum, this.m); if (heat > 0.02) A.glow.setColorAt(put(A.glow, this.m), this.c);
-      this.e.set(0, -st, 0); this.q.makeRotationFromEuler(this.e); this.q.setPosition(x, WR + (view.lift ? view.lift[ax * 2 + (s > 0 ? 1 : 0)] : 0), s * z); this.m.multiplyMatrices(view.root.matrixWorld, this.q); put(A.hub[j], this.m);
+      this.e.set(tilt, -st, 0); this.q.makeRotationFromEuler(this.e); this.q.setPosition(X, Y, Z); this.m.multiplyMatrices(view.root.matrixWorld, this.q); put(A.hub[j], this.m);
     }));
   }
   end() { for (const a of this.axles) { for (const o of a.tyre) { o.geometry.attributes.print.needsUpdate = o.geometry.attributes.look.needsUpdate = true; } a.glow.instanceColor.needsUpdate = true; } for (const o of this.all) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } }

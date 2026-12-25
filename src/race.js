@@ -2,6 +2,7 @@ import { CAR, TEAMS, EVEN, TYRES, levelOf, skillAt, clamp, lerp, rng } from './s
 import { HALF, PIT } from './track.js';
 import { stepPhysics, gearbox, gripOf, maxSteer, suspend, downforce, heatTyre, corners } from './physics.js';
 import { tuneOf } from './setup.js';
+import { wound } from './breakage.js';
 import { stepRail, place } from './ai.js';
 import { stepLoose, lose, planFailures } from './trouble.js';
 import { Forecast } from './forecast.js';
@@ -76,6 +77,7 @@ export class Race {
         const drive = this.help ? this.assist(c, inp) : inp; c.throttle = drive.throttle; c.brake = drive.brake; this.slip(c);
         if (this.phase === 'grid') { if (this.help === 0 && this.mode === 'race' && this.lights > 0 && inp.throttle > 0.3) { c.early = (c.early || 0) + dt; if (c.early > 0.12 && !c.jumped) { c.jumped = true; this.say('jump'); } } c.v = c.vx = 0; c.rpm = lerp(c.rpm, 4200 + inp.throttle * 6600, 1 - Math.exp(-dt * 9)); suspend(c, dt, T, 0, 0); } else stepPhysics(c, drive, dt, T, this);
       }
+      if (c.wallHit > 2.5) this.hurt(c, c.wallAt || 0, (c.wallHit - 2.5) * 0.05);
       if (this.phase !== 'grid') { const mine = c.isPlayer && !c.rail && this.manual; gearbox(c, dt, mine, mine ? inp.gear || 0 : 0); if (c.isPlayer && !c.rail) inp.gear = 0; heatTyre(c, dt); }
       if (this.sight && this.sky.wet > 0.12) this.sight.pass(c, this.t, this.sky.wet); let ds = c.s - pS; if (ds > L / 2) ds -= L; if (ds < -L / 2) ds += L;
       this.advance(c, ds, dt);
@@ -230,11 +232,13 @@ export class Race {
       const vel = c => { const ch = Math.cos(c.h), sh = Math.sin(c.h); return c.rail ? [c.v * ch, c.v * sh] : [c.vx * ch - c.vy * sh, c.vx * sh + c.vy * ch]; };
       const va = vel(A), vb = vel(B), rel = (vb[0] - va[0]) * nx + (vb[1] - va[1]) * nz; if (rel < -1.5) { A.bumpT = B.bumpT = this.t; this.blame(A, B, -rel); }
       this.shove(A, -nx, -nz, deep / 2, rel < 0 ? -rel * 0.58 : 0, la[0]); this.shove(B, nx, nz, deep / 2, rel < 0 ? -rel * 0.58 : 0, la[1]);
-      if (rel < -1.5) { const hit = -rel; if (A.isPlayer || B.isPlayer) this.say('contact', { hit }); for (const c of [A, B]) c.damage = clamp(c.damage + Math.max(0, hit - 2.5) * (c.isPlayer ? 0.011 : 0.005), 0, 1); }
+      if (rel < -1.5) { const hit = -rel; if (A.isPlayer || B.isPlayer) this.say('contact', { hit }); for (const [c, o, lever] of [[A, B, la[0]], [B, A, la[1]]]) { c.damage = clamp(c.damage + Math.max(0, hit - 2.5) * (c.isPlayer ? 0.011 : 0.005), 0, 1); const w = c === A ? 1 : -1, side = w * (-nx * Math.sin(c.h) + nz * Math.cos(c.h)); if (hit > 2.8 && !c.done) this.hurt(c, (lever > 0 ? 0 : 2) + (side > 0 ? 1 : 0), (hit - 2.8) * (lever > 0 ? 0.034 : 0.024), Math.abs(side)); } }
     }
     // a sideways blow to one end of the car, or a very hard one anywhere, takes it out of the driver's hands
     if (this.phase !== 'grid') for (const c of cs) if (c.knock) { if (c.rail && !c.isPlayer && (Math.abs(c.jolt) > 0.3 || c.knock > 7.5)) lose(c, this, clamp(c.jolt * 3.2, -3, 3) || (this.rnd() < 0.5 ? 0.8 : -0.8), 'contact'); c.jolt = c.knock = 0; }
   }
+  // a blow to one corner of a car, which may break something off
+  hurt(c, corner, much, side) { const gone = wound(c, corner, much, side); if (gone) this.say('part', { car: c, gone }); }
   shove(c, nx, nz, push, dv, lever) {
     const T = this.track; if (c.dead) return;
     if (c.rail) {

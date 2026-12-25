@@ -17,6 +17,7 @@ import { setupPanels, SOUND, calm, pieceFor } from './panels.js';
 import { heatOf } from './setlist.js';
 import { setupFor, setupTuning } from './tuning.js';
 import { kindOf } from './forecast.js';
+import { nameOfParts } from './breakage.js';
 import { Tape } from './tape.js';
 import { Director, Podium, Fireworks, introShots, finishShots, skyShot, rides } from './cinema.js';
 import { ROUNDS, TIMES, SKIES, MEDALS, plan, newSeason, scoreRound, pointsFor, likelyGrid, standings, packGhost, keyOf, nameOf, medal } from './modes.js';
@@ -158,6 +159,7 @@ async function boot() {
       case 'spin': if (e.car !== me) { ui.message(`${e.car.name} has spun`, '', 2); tape?.mark('spin', `${e.car.name} spins`, 4.6 + (nearMe(e.car) < 90 ? 1.6 : 0), e.car); if (nearMe(e.car) < 260) snd.cheer(0.45); } break;
       case 'missed': { const L = T.length, g = ((e.car.s - me.s) % L + L) % L; if (g < 260) ui.message(`${e.car.name} misses the corner`, '', 2); tape?.mark('miss', `${e.car.name} misses the corner`, 3.4 + (nearMe(e.car) < 120 ? 1.2 : 0), e.car); break; } // blinded by spray
       case 'retire': ui.message(`${e.car.name} is out${{ crash: ' after a crash', gravel: ', stuck in the gravel' }[e.why] || ` with ${e.why === 'engine' ? 'an engine' : `a ${e.why}`} failure`}`, '', 2.8); tape?.mark('out', `${e.car.name} is out`, 4.2, e.car); break;
+      case 'part': { const what = nameOfParts(e.gone), d = nearMe(e.car); if (e.car === me) { ui.message(`You lose ${what}`, 'warn', 2.6); snd.hit(9); if (!(e.gone & 384)) radio.say(`We have lost ${what}.${race.mode === 'race' && !race.rule && race.laps - race.lapOf(me) > 1 ? ' A stop will fix it.' : ''}`, { urgent: true, key: 'part' + me.stops + (e.gone & 15 ? 'f' : 'r') }); tape?.mark('hit', `You lose ${what}`, 5.5); } else if (d < 200) { snd.hit(7 / (1 + d / 30)); if (d < 120 && !(e.gone & 384)) ui.message(`${e.car.name} loses ${what}`, '', 2); } break; }
       case 'crash': { const d = nearMe(e.car); if (d < 220) snd.hit(e.hit / (1 + d / 28)); break; }
       case 'rainSoon': tell('Rain is 20 seconds away. Get ready.', { urgent: true }, '', 3); break;
       case 'rain': ui.message('It is raining', '', 2.4); break;
