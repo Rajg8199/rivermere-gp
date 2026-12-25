@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="A 3D open-wheel racing game on four circuits, by day or night, in dry, wet or snowy weather. Five modes, from a single race to a six-round championship.">
+<title>Rivermere GP</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Race view"></canvas>
+<section id="load" role="status">
+  <img id="loadI" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+  <p class="logo"><svg class="flagmark" viewBox="0 0 58 34" aria-hidden="true"><path d="M15 0h12l-5 11H10zM39 0h12l-5 11H34zM22 11h12l-5 11H17zM46 11h12l-5 11H41zM5 22h12l-5 11H0zM29 22h12l-5 11H24z"/></svg><span>Rivermere <b>GP</b></span></p>
+  <div class="in"><p class="over" id="loadO">Next circuit</p><h2 id="loadC"></h2><p id="loadA"></p><dl class="facts" id="loadF"></dl></div>
+  <div class="base"><p id="tip"></p><div class="prog"><span id="loadT">Opening the circuit</span><i><u id="loadB"></u></i></div></div>
+</section>
+
+<main id="menu" class="screen" hidden>
+  <form id="setup">
+    <header id="top">
+      <h1 class="logo"><svg class="flagmark" viewBox="0 0 58 34" aria-hidden="true"><path d="M15 0h12l-5 11H10zM39 0h12l-5 11H34zM22 11h12l-5 11H17zM46 11h12l-5 11H41zM5 22h12l-5 11H0zM29 22h12l-5 11H24z"/></svg><span>Rivermere <b>GP</b></span></h1>
+      <div class="tabs" role="tablist" aria-label="Menu">
+        <button type="button" role="tab" id="tab-home" aria-controls="pane-home">Home</button>
+        <button type="button" role="tab" id="tab-car" aria-controls="pane-car">Cars</button>
+        <button type="button" role="tab" id="tab-track" aria-controls="pane-track">Circuits</button>
+      </div>
+      <p id="record"></p>
+      <button type="button" class="ico" id="openSnd" aria-label="Sound and music" title="Sound and music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg></button><button type="button" class="ico" id="openSet" aria-label="Controls and settings" title="Controls and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 12h3m5 0h8M4 17h8m5 0h3"/><circle cx="15.500" cy="7" r="2.200"/><circle cx="9.500" cy="12" r="2.200"/><circle cx="14.500" cy="17" r="2.200"/></svg></button>
+    </header>
+
+    <div id="pane-home" class="pane" role="tabpanel" aria-labelledby="tab-home">
+      <div class="lead">
+        <div class="hero" aria-hidden="true"><p class="over">The race begins at</p><strong id="heroA">Rivermere</strong><b>GP</b><i></i></div>
+        <button class="go wide" type="submit" id="startH"><span id="goH">Start race</span><small id="planH"></small></button>
+        <fieldset><legend class="vh">Mode</legend><div id="modes"></div></fieldset>
+      </div>
+      <aside id="badge"><h2 id="bN"></h2><p id="bT"></p><dl id="bF" class="figs"></dl></aside>
+      <aside id="seasonBox" hidden><h2>Championship</h2><p id="seRound"></p><ol id="seDates"></ol><ol id="seTable"></ol><button type="button" class="link" id="seNew">Start again</button></aside>
+      <button type="button" id="event"><span class="nm"><span class="over" id="evO">Next event</span><strong id="evN"></strong><span id="evR"></span></span><img id="evI" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt=""><span class="mp" id="evM"></span><span class="fx" id="evF"></span><span class="cd" id="evC"></span></button>
+    </div>
+
+    <div id="pane-car" class="pane" role="tabpanel" aria-labelledby="tab-car" hidden>
+      <section class="side l"><h2>Car showroom</h2><p id="teamH">Choose your team</p><fieldset id="fTeam"><legend class="vh">Team</legend><div id="teams"></div></fieldset>
+        <fieldset id="own"><legend>Your own car</legend><div class="acts"><button type="button" id="ownLoad">Load a GLB model</button><button type="button" id="ownTurn" hidden>Turn it around</button><button type="button" id="ownDrop" hidden>Use the team car</button></div><p id="ownT">Any .glb car works. It is resized to fit, and stays on this device.</p><input type="file" id="ownFile" accept=".glb,.gltf,model/gltf-binary" hidden></fieldset></section>
+      <div id="spin"><div class="turn"><button type="button" id="spL" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><span>Drag to turn, scroll to zoom</span><button type="button" id="spR" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></div><div id="shots" role="group" aria-label="View"></div></div>
+      <section class="side r"><h2 id="teamN"></h2><p id="teamT"></p><dl id="figs" class="figs"></dl><fieldset id="fTyre"><legend>Tyre compounds</legend><div id="tyres"></div><p class="hint" id="tyreT"></p></fieldset></section>
+    </div>
+
+    <div id="pane-track" class="pane" role="tabpanel" aria-labelledby="tab-track" hidden>
+      <section class="side l"><h2>Circuits</h2><p id="locked">Four places to race, each in both directions</p><fieldset id="fTrack"><legend class="vh">Circuit</legend><div id="circuits"></div></fieldset></section>
+      <section class="side r" id="circuit"><h2 id="cTitle"></h2><p id="cAbout"></p><canvas id="mapBig" width="720" height="440" aria-label="Map of the chosen circuit"></canvas><p class="key"><span class="s1">Sector 1</span><span class="s2">Sector 2</span><span class="s3">Sector 3</span><span class="z">DRS</span></p><canvas id="climb" width="720" height="130" aria-label="Height of the road around the lap"></canvas><dl class="facts" id="cFacts"></dl></section>
+    </div>
+
+    <footer id="run">
+      <p class="hint" id="levelH" role="status"></p>
+      <div class="set">
+        <fieldset class="step" id="fMode"><legend>Race type</legend><button type="button" data-d="-1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><div id="modes2"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></fieldset>
+        <fieldset class="step" id="fLaps"><legend>Laps</legend><button type="button" data-d="-1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><div id="laps"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></fieldset>
+        <fieldset class="step" id="fSky"><legend>Weather</legend><button type="button" data-d="-1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><div id="skies"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></fieldset>
+        <fieldset class="step" id="fTime"><legend>Time of day</legend><button type="button" data-d="-1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><div id="clocks"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></fieldset>
+        <fieldset class="step" id="fDir"><legend>Direction</legend><button type="button" data-d="-1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><div id="dirs"></div><button type="button" data-d="1" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></fieldset>
+        <fieldset id="fLevel" class="level"><legend class="vh">Difficulty</legend><label for="level"><span>Difficulty</span><output id="levelV" for="level"></output></label><input type="range" id="level" min="0" max="100" step="5"></fieldset>
+      </div>
+      <button type="button" id="qualify">Qualify first</button><button class="go" type="submit" id="start">Start race</button>
+      <p id="plan" class="vh" role="status"></p>
+    </footer>
+  </form>
+</main>
+
+<section id="hud" hidden aria-label="Race information">
+  <div id="tower">
+    <div id="head"><b id="posN">P1</b><span id="posS"></span><span id="posD"></span></div>
+    <ol id="rows"></ol>
+  </div>
+  <div id="radio" role="status" aria-live="polite" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4M9 7v10M13 4v16M17 8v8M21 11v2"/></svg><p><b>Engineer</b><span id="radioT"></span></p></div>
+  <div id="times">
+    <div id="lapN">Lap 1 / 3</div>
+    <div class="top"><span id="tDelta"></span><b id="tNow">0:00.0</b></div>
+    <div class="row"><span>Best</span><b id="tBest">-</b></div><div class="row"><span>Last</span><b id="tLast">-</b></div><div class="row fast"><span id="lFast">Fastest</span><b id="tFast">-</b></div><div class="row road" id="roadRow"><span>Track</span><b id="tRoad">Dry</b></div>
+    <div id="secs"><div><small>S1</small><b></b></div><div><small>S2</small><b></b></div><div><small>S3</small><b></b></div></div>
+  </div>
+  <div id="flag" role="status" hidden><i></i><b id="flagT"></b></div>
+  <div id="goal" hidden><span id="gL"></span><b id="gV"></b><span id="gS"></span></div>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+  <section id="teach" hidden aria-label="Controls"><b id="teachT"></b><ul id="teachL"></ul></section>
+  <div id="spotL" class="spot" hidden>Car left</div><div id="spotR" class="spot" hidden>Car right</div>
+  <canvas id="map" width="480" height="330" aria-hidden="true"></canvas>
+  <div id="drift" hidden><b id="dPts">0</b><span id="dAng"></span></div>
+  <div id="dash">
+    <div id="pit" hidden></div>
+    <ol id="revs" aria-hidden="true"></ol>
+    <div class="core"><i class="ped br"><u id="pBr"></u></i><div class="v"><b id="spd">0</b><small>km/h</small></div><b id="gear">N</b><div class="v"><b id="rpm">0</b><small id="gMode">rpm</small></div><i class="ped th"><u id="pTh"></u></i></div>
+    <div id="ers"><b>ERS</b><i class="meter"><u id="bat"></u></i><b id="ersP">60%</b><span id="ersT">Ready</span></div>
+    <div id="drs"><b>DRS</b><span id="drsT">Closed</span></div>
+  </div>
+  <div id="tyre"><p><b id="tyName">Medium</b><span id="dmgT">Car 100%</span></p><div class="w" id="wh0"><b></b><span></span></div><div class="w" id="wh1"><b></b><span></span></div>
+    <svg viewBox="0 0 80 150" aria-hidden="true"><path class="car" d="M22 10h36l2 8H20zM36 18l-3 34v26l-5 10v26l4 12h16l4-12V88l-5-10V52l-3-34zM26 134h28v8H26zM33 34 16 32M47 34l17-2M31 118l-15 2M49 118l15 2"/><rect id="wr0" x="6" y="22" width="11" height="24" rx="2"/><rect id="wr1" x="63" y="22" width="11" height="24" rx="2"/><rect id="wr2" x="4" y="106" width="13" height="27" rx="2"/><rect id="wr3" x="63" y="106" width="13" height="27" rx="2"/></svg>
+    <div class="w" id="wh2"><b></b><span></span></div><div class="w" id="wh3"><b></b><span></span></div></div>
+</section>
+
+<div id="touch" hidden>
+  <div class="l"><button data-t="left" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><button data-t="right" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+  <div class="r"><button data-t="drift">Drift</button><button data-t="boost">ERS</button><button data-k="KeyE">DRS</button><button data-t="brake" class="big">Brake</button><button data-t="gas" class="big wide">Gas</button></div>
+  <div class="t"><button data-k="KeyC">View</button><button data-k="PitTap">Pit</button><button data-k="KeyR">Reset</button><button data-k="Escape">Pause</button></div>
+</div>
+
+<dialog id="pause"><h2>Paused</h2><div class="stack"><button class="go" id="resume">Resume</button><button id="restart">Restart session</button><button id="pSet">Controls and settings</button><button id="pSnd">Sound and music</button><button id="quit">Quit to menu</button></div></dialog>
+<dialog id="set"><h2>Controls and settings</h2>
+  <div class="cols"><dl class="keys"><div><dt>Drive</dt><dd>W A S D or arrow keys</dd></div><div><dt>Drift</dt><dd>Hold Space and steer</dd></div><div><dt>ERS boost</dt><dd>Hold Shift</dd></div><div><dt>DRS wing</dt><dd>E, when it lights up</dd></div><div><dt>Change view</dt><dd>C, or hold V to look back</dd></div><div><dt>Manual gears</dt><dd>Z down, X up</dd></div><div><dt>Pit stop</dt><dd>P, then 1 to 4 for soft, medium, hard, wet</dd></div><div><dt>Back on track</dt><dd>R</dd></div><div><dt>Music, pause</dt><dd>M, Esc</dd></div><div><dt>Skip a scene</dt><dd>Any key</dd></div><div><dt>Controller</dt><dd>Triggers and left stick. A ERS, B drift, X DRS, Y view, LB and RB gears, D&#8209;pad down to pit</dd></div></dl>
+  <div class="opts"><fieldset><legend>Driving help</legend><div class="seg" id="help"></div><p id="helpT"></p></fieldset><fieldset><legend>Gears</legend><div class="seg" id="gearSet"></div></fieldset><fieldset><legend>Cinematic scenes</legend><div class="seg" id="cine"></div></fieldset><fieldset><legend>Engineer radio</legend><div class="seg" id="radioSet"></div></fieldset><fieldset><legend>Picture and sound</legend><div class="acts"><button type="button" id="sLook">Graphics</button><button type="button" id="sSnd">Sound and music</button></div></fieldset></div></div>
+  <button class="go" id="setOk">Done</button></dialog>
+<dialog id="look"><h2>Graphics</h2>
+  <div class="opts">
+    <fieldset><legend>Detail</legend><div class="seg" id="gfx"></div><p class="hint" id="gfxT"></p></fieldset>
+    <fieldset><legend>Resolution</legend><div class="seg" id="lines"></div><p class="hint" id="linesT"></p></fieldset>
+    <fieldset><legend>Keep it smooth</legend><div class="seg" id="steady"></div><p class="hint" id="steadyT"></p></fieldset>
+    <fieldset><legend>Blur at speed</legend><div class="seg" id="smear"></div></fieldset>
+    <p id="drawn" role="status"></p>
+  </div>
+  <div class="acts"><button class="go" id="lookOk">Done</button></div></dialog>
+<dialog id="sound"><h2>Sound and music</h2>
+  <div class="cols even"><div class="opts" id="sndL">
+    <fieldset><legend>Engine</legend><div class="seg" id="engs"></div><p class="hint" id="engT"></p></fieldset>
+    <label for="oTone"><span class="lv">Engine tone<output id="vTone" for="oTone"></output></span><input type="range" id="oTone" min="-1" max="1" step="0.1"><span class="lv" aria-hidden="true"><span>Deeper</span><span>Brighter</span></span></label>
+    <div class="opts" id="loudL"></div>
+  </div><div class="opts">
+    <fieldset class="teams"><legend>Music style</legend><div class="two" id="styles"></div><p class="hint" id="musT" role="status"></p></fieldset>
+    <div class="opts" id="loudR"></div>
+    <div id="pv"><button type="button" id="pvGo">Play preview</button><span id="pvT"></span><i class="meter"><u id="pvR"></u></i></div>
+  </div></div>
+  <div class="acts"><button class="go" id="sndOk">Done</button><button type="button" id="sndReset">Reset sound</button></div></dialog>
+<section id="res" class="screen" hidden><div class="sheet"><h2 id="rTitle"></h2><p id="rSub"></p><div class="scroll"><table><thead id="rHead"></thead><tbody id="rBody"></tbody></table></div><div class="acts"><button class="go" id="rGo"></button><button id="rAlt"></button><button id="rMore" hidden>Watch the highlights</button></div></div></section>
+<div id="bars" aria-hidden="true"><i></i><i></i></div>
+<div id="card" role="status" hidden><b id="cTag"></b><div><strong id="cA"></strong><span id="cB"></span></div></div>
+<button id="skip" hidden>Skip</button>
+<noscript>This game needs JavaScript and WebGL.</noscript>
+<script type="module">/*JS*/</script>
+</body>
+</html>

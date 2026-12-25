@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+
+# made by npm run build and npm run app
+dist/
+*.app/
+*.dmg
+mac/test/
+
+# older versions kept as backups
+checkpoints/
+
+# 3D models and textures written by the export page (npm run dev, then /export)
+assets/cars/
+assets/textures/
+assets/track/

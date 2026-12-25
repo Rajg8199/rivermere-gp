@@ -1,0 +1,125 @@
+import * as THREE from 'three';
+import { helmet, led, tyreSheet, treadSheet, tyreWall } from './tex.js';
+import { livery } from './livery.js';
+import { shape, driverShape, hubShape, camBar, FX, RX, WR, FZ, RZ, FLAP, LAMP, HEAD, HANDS } from './bodywork.js';
+import { tyreShape, rimShape } from './wheelshape.js';
+import { Kit, Shade, lathe, join, turn } from './shape.js';
+import { TEAMS } from './spec.js';
+import { weatherize, W } from './sky.js';
+export { FX, RX, WR, LAMP };
+const col = c => new THREE.Color(c), COMPOUND = { soft: '#e8201c', medium: '#ffc61a', hard: '#f1f1ee', wet: '#1f7bff' }, WHEELS = [[FX, FZ, 0.3], [RX, RZ, 0.4]];
+export const compoundColour = c => COMPOUND[c];
+
+// ---- one material for the whole car. Each point says how rough, how metallic and how lacquered it is, and whether it is paint or carbon fibre
+const CARV = q => { q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 fin; varying vec4 vFin; varying vec3 vPo,vNo; flat varying vec3 vAx,vAy,vAz;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  vFin=fin; vPo=position; vNo=normal; { mat3 nm=normalMatrix;
+  #ifdef USE_INSTANCING
+  nm=nm*mat3(instanceMatrix);
+  #endif
+  vAx=nm[0]; vAy=nm[1]; vAz=nm[2]; }`); };
+const CARF = q => { q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
+  varying vec4 vFin; varying vec3 vPo,vNo; flat varying vec3 vAx,vAy,vAz; float cH(vec3 p){ uvec3 q=uvec3(ivec3(floor(p)+4096.))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; return float((n^(n>>15))>>8)/16777216.; }`).replace('#include <map_fragment>', `
+  vec3 cPaint=pow(vColor.rgb,vec3(2.2)); float cDrawn=step(.25,vFin.w)*step(vFin.w,.75), cWeave=step(.75,vFin.w); { vec3 t=texture2D(map,vMapUv).rgb; if(cDrawn>.5){ cPaint=t; cWeave=1.-smoothstep(.0085,.018,max(t.r,max(t.g,t.b))); } }
+  // carbon fibre: two bands over, two under, each a little rounded, so the cloth glints one way and then the other
+  vec3 cA=abs(vNo); bool cTop=cA.y>max(cA.x,cA.z), cSide=cA.z>cA.x; vec2 cW=(cTop?vPo.xz:cSide?vPo.xy:vPo.zy)*190.; float cFw=length(fwidth(cW)), cFade=cWeave*(1.-smoothstep(.45,1.5,cFw)); vec2 cI=floor(cW), cF=fract(cW)-.5; float cOver=step(mod(cI.x+cI.y,4.),1.5), cSpark=(1.-cWeave)*cDrawn*(1.-smoothstep(.3,1.1,length(fwidth(vPo*700.))));
+  cPaint*=mix(1.,cOver>.5?1.75-2.2*cF.y*cF.y:.7-1.4*cF.x*cF.x,cFade); diffuseColor.rgb=cPaint;`).replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vFin.x,mix(vFin.x,cOver>.5?.34:.5,cFade),cWeave);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(vFin.y,.35,cWeave*cDrawn);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if(cFade>.01){ vec3 a=cTop||cSide?vAx:vAz, b=cTop?vAz:vAy; normal=normalize(normal+(cOver>.5?b*cF.y:a*cF.x)*.62*cFade); } else if(cSpark>.01){ vec3 p=vPo*700.; normal=normalize(normal+(vec3(cH(p),cH(p+91.),cH(p+37.))-.5)*.16*cSpark); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat*=vFin.z;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  { float ao=vColor.a, nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.), so=clamp(pow(nv+ao,exp2(-16.*material.roughness-1.))-1.+ao,0.,1.); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=so; reflectedLight.directDiffuse*=mix(.5,1.,ao); reflectedLight.directSpecular*=mix(.35,1.,ao); clearcoatSpecularIndirect*=clamp(pow(nv+ao,.32)-1.+ao,0.,1.); clearcoatSpecularDirect*=mix(.3,1.,ao); }`); };
+const lacquer = map => { const m = new THREE.MeshPhysicalMaterial({ name: 'car', map, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15, onBeforeCompile: q => { CARV(q); CARF(q); } }); return weatherize(m, 'car'); };
+// rubber: print on the sides in the colour of the compound, grain or grooves on the tread
+const rubberMat = font => { const m = new THREE.MeshStandardMaterial({ name: 'rubber', color: 0xffffff, roughness: 0.86, envMapIntensity: 0.9 }), U = { tSide: { value: tyreSheet(font) }, tTread: { value: treadSheet() } }; U.tSide.value.anisotropy = 16; m.onBeforeCompile = q => { Object.assign(q.uniforms, U);
+  q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 print; attribute vec3 look; varying vec3 vPrint,vLook,vPo; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPrint=print; vLook=look; vPo=position; vT=uv;');
+  q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\n varying vec3 vPrint,vLook,vPo; varying vec2 vT; uniform sampler2D tSide,tTread; float tPrint=0., tWorn=0., tDeep=0.;').replace('#include <map_fragment>', `
+  { float r=length(vPo.xy); vec2 su=vPo.xy/.732+.5; if(vPo.z<0.) su.x=1.-su.x; vec3 s=texture2D(tSide,su).rgb, t=texture2D(tTread,vec2(vT.x*1.,vT.y)).rgb; float side=1.-smoothstep(.345,.3545,r); tPrint=mix(s.r,s.b,vLook.y)*side; tDeep=(1.-t.g)*vLook.x*(1.-side); tWorn=1.-side;
+    vec3 rub=vec3(.0125,.0125,.0135)*mix(.72+.62*t.r*(1.+vLook.z*.5),s.g*2.05,side)*(1.-.82*tDeep); diffuseColor.rgb=mix(rub,vPrint*.86,tPrint); }`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.72,.6,tWorn),.5,tPrint)+.25*tDeep;'); }; return weatherize(m, 'car'); };
+
+const shared = {};
+// the shape of each team's car at one level of detail, built the first time it is needed
+const LEVEL = { show: 1, near: 0.6, mid: 0.34, far: 0.17 }, PARTS = ['near', 'mid', 'far'];
+const plain = (kit, shade) => kit.build(shade);
+export function carGeo(team, level) {
+  const k = team + level; if (shared.geo[k]) return shared.geo[k]; const q = LEVEL[level], { body, flap } = shape(team, q), b = plain(body), f = plain(flap), out = { body: b, flap: f };
+  if (q > 0.3) { const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); S.bake(b); S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2] }); if (level === 'near') { const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1] }); } } else soften(b);
+  for (const g of [b, f]) g.computeBoundingSphere(); return shared.geo[k] = out;
+}
+// far away, shade by height and by which way a surface faces
+const soften = g => { const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i++) C.array[i * 4 + 3] = 255 * Math.max(0.12, Math.min(1, 0.35 + 0.35 * N.getY(i) + 0.55 * P.getY(i))); };
+const wheelBlock = w => shared['wb' + w] ||= new Kit().add(lathe([[0.001, -w / 2], [WR, -w / 2], [WR, w / 2], [0.001, w / 2]], 32), '#000', [0, 0, 0, 0]).build();
+const driverGeo = team => shared.driver[team] ||= (() => { const d = driverShape(team, 0.8); return { driver: plain(d.driver), wheel: plain(d.wheel) }; })();
+// a soft shadow under the car, darkest where the car is closest to the road
+function contactMap(g) {
+  const w = 256, h = 112, a = new Float32Array(w * h), P = g.attributes.position, put = (x, y, z, k = 1) => { const i = (x + 2.95) / 6.4 * w | 0, j = (z + 1.4) / 2.8 * h | 0; if (i < 0 || j < 0 || i >= w || j >= h) return; const v = k * Math.max(0, 1 - y / 0.42, y < 0.45 ? 0.86 - y * 0.55 : 0); if (v > a[j * w + i]) a[j * w + i] = v; }, I = g.index.array; for (let t = 0; t < I.length; t += 3) { const [A, B, C] = [I[t], I[t + 1], I[t + 2]]; for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6 - u; v++) { const p = u / 6, q = v / 6, r = 1 - p - q; put(P.getX(A) * p + P.getX(B) * q + P.getX(C) * r, P.getY(A) * p + P.getY(B) * q + P.getY(C) * r, P.getZ(A) * p + P.getZ(B) * q + P.getZ(C) * r, 0.92); } }
+  for (const [x, z, t] of WHEELS) for (const s of [1, -1]) for (let i = -20; i <= 20; i++) for (let j = -12; j <= 12; j++) put(x + i / 20 * 0.2, 0, s * z + j / 12 * t / 2, 1 - 0.35 * Math.abs(i / 20));
+  let src = a; for (let n = 0; n < 3; n++) for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = new Float32Array(w * h), R = 3; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -R; k <= R; k++) { const X = x + dx * k, Y = y + dy * k; if (X >= 0 && Y >= 0 && X < w && Y < h) s += src[Y * w + X]; } o[y * w + x] = s / (2 * R + 1); } src = o; }
+  const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255 * Math.min(1, src[i] * 0.98); const t = new THREE.DataTexture(d, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+export function carMaterials(font) {
+  shared.font = font; shared.geo = {}; shared.driver = {}; shared.rims = {}; shared.skins = TEAMS.map(t => lacquer(livery(t, font, matchMedia('(pointer: coarse)').matches ? 0.5 : 1))); /* phones get paint at half size, which saves 80 MB */ shared.helmets = TEAMS.map(t => weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(t), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car')); shared.rubber = rubberMat(font); shared.led = led();
+  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()];
+  for (let i = 0; i < TEAMS.length; i++) carGeo(i, 'near');
+  shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
+  return shared;
+}
+export const helmetOf = team => [new THREE.SphereGeometry(0.145, 28, 20).scale(1.14, 1, 0.96).rotateY(0.4), shared.helmets[team]];
+// The ghost of a saved lap: the shape of the car in light, brightest where the surface turns away
+export class GhostView {
+  constructor() {
+    const g = carGeo(0, 'mid'), m = this.mat = new THREE.ShaderMaterial({ transparent: true, uniforms: { fade: { value: 1 }, uAmb: W.uAmb }, vertexShader: 'varying vec3 n,v; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; v=-p.xyz; gl_Position=projectionMatrix*p; }', fragmentShader: 'varying vec3 n,v; uniform float fade; uniform vec3 uAmb; void main(){ float f=pow(1.-abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(vec3(.50,.82,1.)*(.55+1.1*f)*(uAmb*.5+.5),(.13+.62*f)*fade); if(gl_FragColor.a<.01) discard; }' });
+    this.root = new THREE.Group(); this.root.rotation.order = 'YZX'; const add = (geo, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.renderOrder = 4; this.root.add(q); }; add(g.body); add(g.flap, ...FLAP); add(shared.helmetG, ...HEAD); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) add(new THREE.CylinderGeometry(WR, WR, w, 30).rotateX(Math.PI / 2), x, WR, s * z); this.root.visible = false;
+  }
+}
+export class CarView {
+  constructor(team, second = false, show = false) {
+    const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(), shell = this.shell = new THREE.Group(), skin = shared.skins[team]; root.add(body); body.add(shell); root.rotation.order = 'YZX'; this.team = team; this.level = -1; this.names = show ? ['show', ...PARTS] : PARTS; this.first = show ? -1 : 0;
+    const mk = (geo, mat, to = shell) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; to.add(m); return m; };
+    this.flap = new THREE.Group(); this.flap.position.set(...FLAP); shell.add(this.flap);
+    this.levels = this.names.map(k => { const g = carGeo(team, k), a = mk(g.body, skin), b = mk(g.flap, skin, this.flap); a.visible = b.visible = false; return [a, b]; });
+    // plainer shapes that only the sun sees, for the shadow
+    const far = carGeo(team, 'far'), ghost = (g, to) => { const s = new THREE.Mesh(shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); }; ghost(carGeo(team, 'mid').body, shell); ghost(far.flap, this.flap);
+    const d = driverGeo(team); this.driver = new THREE.Group(); shell.add(this.driver); mk(d.driver, skin, this.driver); mk(shared.helmetG, shared.helmets[team], this.driver).position.set(...HEAD);
+    this.wheel = mk(d.wheel, skin); this.wheel.position.set(...HANDS); this.wheel.rotation.order = 'ZXY'; this.wheel.rotation.z = -0.32;
+    // the second car of each team carries a yellow camera, as in the real thing
+    this.bar = mk(shared.bar[0], shared['bar' + second] ||= weatherize(new THREE.MeshPhysicalMaterial({ color: second ? 0xe6f000 : 0x0d0e10, roughness: 0.42, clearcoat: 0.6 }), 'car'));
+    this.lampMat = new THREE.MeshStandardMaterial({ color: 0x1a0303, emissive: 0xff2416, emissiveMap: shared.led, emissiveIntensity: 1.2 }); const lamp = new THREE.Mesh(shared.lampG ||= new THREE.PlaneGeometry(0.086, 0.172).rotateY(-Math.PI / 2), this.lampMat); lamp.position.set(...LAMP); shell.add(lamp);
+    const sh = new THREE.Mesh(shared.blobG, shared.blob); sh.renderOrder = 2; root.add(sh); this.spin = 0; this.lod(0);
+  }
+  // 0 is the most detailed shape this view has
+  lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.levels.forEach(([a, b], k) => { a.visible = b.visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
+  get far() { return this.level >= this.levels.length - 1; }
+  // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two
+  detail(px) { const edge = this.names.length > 3 ? [0, 95, 34] : [95, 34], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
+}
+
+// All wheels in the field share a few instanced meshes: tyres and hubs for everyone, rims by team.
+export class Wheels {
+  constructor(scene, n, show = false) {
+    this.scene = scene; this.n = n * 2; const q = show ? 1 : 0.62, mk = (g, m, cast, count = n * 2) => { const o = new THREE.InstancedMesh(g, m, count); o.frustumCulled = false; o.count = 0; o.castShadow = cast; o.receiveShadow = true; scene.add(o); return o; }, tyre = (w, k) => { const g = new Kit().add(tyreShape(w, k), '#fff', [0, 0, 0, 0]).build(); for (const a of ['color', 'fin']) g.deleteAttribute(a); g.setAttribute('print', new THREE.InstancedBufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array(n * 6), 3)); return g; };
+    const skin = shared.skins[0], S = kit => { const g = kit.build(), s = new Shade([-0.5, -0.5, -0.4], [0.5, 0.5, 0.4], 0.016).fill(g); return s.bake(g, { reach: 0.18, floor: 0 }); }; // a wheel shades itself; the ground is somewhere else each time it turns
+    const lift = kit => { const g = kit.build(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + 1); const s = new Shade([-0.5, 0.5, -0.5], [0.5, 1.5, 0.5], 0.02).fill(g); s.bake(g, { reach: 0.2 }); for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) - 1); return g; };
+    this.axles = WHEELS.map(([, , w], ax) => ({ tyre: [mk(tyre(w, q), shared.rubber, false), mk(tyre(w, 0.3), shared.rubber, false)], hub: [1, -1].map(s => mk(lift(hubShape(!ax, s, show ? 1 : 0.6)), skin, false, n)), rim: TEAMS.map((t, i) => [mk(S(rimShape(w, i, t.main, q)), skin, false), mk(rimShape(w, i, t.main, 0.3).build(), skin, false)]), drum: (() => { const o = mk(wheelBlock(w), shared.none ||= new THREE.MeshBasicMaterial(), true); o.layers.set(1); return o; })(), glow: mk(join2(w), shared.glowM ||= new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), false) }));
+    for (const a of this.axles) { a.glow.setColorAt(0, new THREE.Color(1, 1, 1)); a.glow.renderOrder = 5; a.glow.receiveShadow = false; } this.m = new THREE.Matrix4(); this.q = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YZX'); this.c = new THREE.Color(); this.colors = Object.fromEntries(Object.entries(COMPOUND).map(([k, v]) => [k, col(v)]));
+  }
+  get all() { return this.axles.flatMap(a => [...a.tyre, ...a.hub, ...a.rim.flat(), a.drum, a.glow]); }
+  begin() { for (const o of this.all) o.count = 0; }
+  add(view, steer, compound, heat) {
+    if (view.custom && !view.was) { view.custom.pose(view, steer); return; } // a loaded model brings its own wheels
+    const far = view.far ? 1 : 0, fast = Math.min(1, Math.max(0, (Math.abs(view.speed || 0) - 5) / 9)), wet = compound === 'wet' ? 1 : 0, colour = this.colors[compound], put = (o, m) => { const i = o.count++; o.setMatrixAt(i, m); return i; }; this.c.setRGB(heat * heat * 1.1, heat ** 3 * 0.24, heat ** 5 * 0.03);
+    WHEELS.forEach(([x, z], ax) => [1, -1].forEach((s, j) => {
+      const A = this.axles[ax], st = ax ? 0 : steer; this.e.set(0, -st, -view.spin); this.q.makeRotationFromEuler(this.e); this.q.setPosition(x, WR + (view.lift ? view.lift[ax * 2 + (s > 0 ? 1 : 0)] : 0), s * z); this.m.multiplyMatrices(view.root.matrixWorld, this.q);
+      const i = put(A.tyre[far], this.m), g = A.tyre[far].geometry; g.attributes.print.setXYZ(i, colour.r, colour.g, colour.b); g.attributes.look.setXYZ(i, wet, fast, view.worn || 0); put(A.rim[view.team][far], this.m); put(A.drum, this.m); if (heat > 0.02) A.glow.setColorAt(put(A.glow, this.m), this.c);
+      this.e.set(0, -st, 0); this.q.makeRotationFromEuler(this.e); this.q.setPosition(x, WR + (view.lift ? view.lift[ax * 2 + (s > 0 ? 1 : 0)] : 0), s * z); this.m.multiplyMatrices(view.root.matrixWorld, this.q); put(A.hub[j], this.m);
+    }));
+  }
+  end() { for (const a of this.axles) { for (const o of a.tyre) { o.geometry.attributes.print.needsUpdate = o.geometry.attributes.look.needsUpdate = true; } a.glow.instanceColor.needsUpdate = true; } for (const o of this.all) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } }
+}
+// the glowing face of the brake disc, seen through the wheel from both sides
+const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex(g.ix); return b; };
+
+// A complete car as an ordinary scene graph with named parts, nose along +Z as glTF expects.
+export function carScene(team, compound = 'medium') {
+  const out = new THREE.Group(), car = new THREE.Group(), { body, flap } = shape(team, 0.75), d = driverShape(team, 0.8), std = o => new THREE.MeshPhysicalMaterial(o), mats = { paint: std({ name: 'Paint', map: shared.skins[team].map, roughness: 0.36, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 }), gloss: std({ name: 'Gloss', vertexColors: true, roughness: 0.36, metalness: 0.15, clearcoat: 1 }), carbon: std({ name: 'Carbon', vertexColors: true, roughness: 0.42, metalness: 0.3, clearcoat: 0.9 }), matt: std({ name: 'Matt', vertexColors: true, roughness: 0.8 }), metal: std({ name: 'Metal', vertexColors: true, roughness: 0.3, metalness: 1 }) };
+  const kindOf = f => f[3] === 0.5 ? 'paint' : f[3] === 1 ? 'carbon' : f[1] > 0.9 ? 'metal' : f[2] > 0.5 ? 'gloss' : 'matt', put = (kit, name, to = car, at) => { const g = new THREE.Group(); g.name = name; if (at) g.position.set(...at); for (const k in mats) { const sub = new Kit(); sub.list = kit.list.filter(q => kindOf(q[2]) === k); if (sub.empty) continue; const geo = sub.build(), C = geo.attributes.color, a = new Float32Array(C.count * 3); for (let i = 0; i < C.count; i++) for (let j = 0; j < 3; j++) a[i * 3 + j] = (C.array[i * 4 + j] / 255) ** 2.2; geo.deleteAttribute('fin'); if (k === 'paint') geo.deleteAttribute('color'); else { geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); } const m = new THREE.Mesh(geo, mats[k]); m.name = `${name}_${k}`; g.add(m); } to.add(g); return g; };
+  out.name = `${TEAMS[team].name} car`; car.name = 'car'; car.rotation.y = -Math.PI / 2; out.add(car); put(body, 'bodywork'); put(flap, 'drs_flap', car, FLAP); put(d.driver, 'driver'); put(d.wheel, 'steering_wheel', car, HANDS).rotation.z = -0.32; put(camBar(1), 'roof_camera'); const h = new THREE.Mesh(shared.helmetG, shared.helmets[team]); h.name = 'helmet'; h.position.set(...HEAD); car.add(h);
+  const rub = new THREE.MeshStandardMaterial({ name: 'Rubber', color: 0x17171a, roughness: 0.86 }), wall = new THREE.MeshStandardMaterial({ name: 'Sidewall', map: tyreWall(shared.font), color: COMPOUND[compound], transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (const [id, x, z, w, front] of [['FL', FX, -FZ, 0.3, true], ['FR', FX, FZ, 0.3, true], ['RL', RX, -RZ, 0.4, false], ['RR', RX, RZ, 0.4, false]]) { const q = new THREE.Group(); q.name = `wheel_${id}`; q.position.set(x, WR, z); const t = new Kit().add(tyreShape(w, 0.75), '#fff', [0, 0, 0, 0]).build(); for (const a of ['color', 'fin', 'uv']) t.deleteAttribute(a); const m = new THREE.Mesh(t, rub); m.name = `wheel_${id}_tyre`; q.add(m); put(rimShape(w, team, TEAMS[team].main, 0.75), `wheel_${id}_rim`, q); for (const s of [1, -1]) { const g = new THREE.RingGeometry(0.262, 0.334, 56, 1), P = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < P.count; i++) u.setXY(i, 0.5 + P.getX(i) / 0.69, 0.5 + P.getY(i) / 0.69); if (s < 0) g.rotateY(Math.PI); g.translate(0, 0, s * (w / 2 + 0.004)); const r = new THREE.Mesh(g, wall); r.name = `wheel_${id}_sidewall_${s > 0 ? 'out' : 'in'}`; q.add(r); } car.add(q); put(hubShape(front, z > 0 ? 1 : -1, 0.75), `hub_${id}`, car, [x, WR, z]); } return out;
+}

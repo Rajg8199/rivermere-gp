@@ -1,0 +1,18 @@
+{
+  "name": "rivermere-gp",
+  "version": "1.0.0",
+  "description": "A 3D formula racing game for the browser and the Mac",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "node test/all.mjs",
+    "app": "node mac/build.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

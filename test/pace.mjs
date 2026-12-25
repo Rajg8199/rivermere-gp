@@ -1,0 +1,15 @@
+// How sharply the game draws: it must come down when a computer cannot keep up, and go back up when it can.
+import { Pace } from '../src/pace.js';
+let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}${note ? '  ' + note : ''}`); };
+// a pretend computer with a 60 Hz screen: full: milliseconds one picture takes at full size, fixed: the part that does not depend on the size. busy(t): extra work at that moment
+const play = (p, secs, { full, fixed = 3, busy = () => 0, hz = 60, seen }) => { let t = 0, late = 0; const log = []; while (t < secs) { const cost = (fixed + (full - fixed) * p.k * p.k + busy(t)) / 1000, beat = 1 / hz; let dt; if (cost <= beat) dt = beat; else { late += cost - beat; dt = beat * (late >= beat ? 2 : 1); if (late >= beat) late -= beat; if (cost > beat * 2) dt = cost; } t += dt; const k = p.tick(dt); if (k !== null) log.push([+t.toFixed(1), +k.toFixed(2)]); seen?.(t, p.k); } return log; };
+{ const p = new Pace(); p.set(0.5, 1, 1); const log = play(p, 60, { full: 12 }); ok('a quick computer draws at full size all the time', !log.length && p.k === 1 && Math.round(p.fps) === 60, `${p.fps.toFixed(0)} a second`); }
+{ const p = new Pace(); p.set(0.5, 1, 1); play(p, 60, { full: 24 }); ok('a slower one settles where it can keep up', p.k < 0.85 && p.k > 0.6 && p.fps > 56, `${p.k.toFixed(2)}, ${p.fps.toFixed(0)} a second`); }
+{ const p = new Pace(); p.set(0.5, 1, 1); let low = 1; play(p, 90, { full: 13, busy: t => t < 14 ? 11 : 0, seen: (t, k) => { low = Math.min(low, k); } }); ok('after a busy start the sharpness comes back by itself', low < 1 && p.k === 1, `down to ${low.toFixed(2)}, then ${p.k}`); }
+{ const p = new Pace(); p.set(0.5, 1, 1); let low = 1; play(p, 60, { full: 12, busy: t => (t * 60 | 0) % 40 === 0 ? 120 : 0, seen: (t, k) => { low = Math.min(low, k); } }); ok('single hitches do not make the picture softer', low === 1); }
+{ const p = new Pace(); p.set(0.5, 1, 1); let least = 1, sum = 0, n = 0; play(p, 120, { full: 26, fixed: 25, seen: (t, k) => { least = Math.min(least, k); if (t > 20) { sum += k; n++; } } }); ok('when a smaller picture is no quicker, it does not stay small', sum / n > 0.9 && least >= 0.7, `mostly ${(sum / n).toFixed(2)}, least ${least.toFixed(2)}`); }
+{ const p = new Pace(); p.set(0.5, 1, 1); const log = play(p, 300, { full: 21 }), later = log.filter(q => q[0] > 60); ok('it does not hunt up and down for ever', later.length <= 8, `${later.length} changes in the last four minutes`); }
+{ const p = new Pace(); p.set(0.6, 1, 1); play(p, 60, { full: 90 }); ok('there is a limit below which it never goes', Math.abs(p.k - 0.6) < 1e-6, p.k.toFixed(2)); }
+{ const p = new Pace(); p.set(0.5, 1, 1); p.on = false; const log = play(p, 40, { full: 40 }); ok('switched off, the size never changes', !log.length && p.k === 1 && p.fps > 0, `${p.fps.toFixed(0)} a second`); }
+{ const p = new Pace(); p.set(0.5, 1, 0.7); const log = play(p, 40, { full: 7, hz: 120 }); ok('it also climbs on a 120 Hz screen', p.k === 1 && log.length === 6, `${log.length} steps`); }
+process.exit(bad ? 1 : 0);
