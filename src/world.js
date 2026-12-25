@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, PIT, bridgeSpots } from './track.js';
 import { TEAMS, clamp, lerp, smooth, rng } from './spec.js';
+import { boxAt } from './pitstop.js';
 import { SUN, W, FRONT, weatherize, lampMap } from './sky.js';
 import * as TX from './tex.js';
 import { Turf } from './turf.js';
@@ -172,7 +173,7 @@ export function buildWorld(scene, T, font) {
     for (let q = 0; q < 40; q++) { const x = -len / 2 + 5 + q * 10, t = TEAMS[(q / 10) | 0]; { const g = new THREE.PlaneGeometry(7.6, 3.7); g.rotateY(Math.PI); g.translate(x, 1.87, 0.36); put(g, m, 'garage'); for (const e of [-3.95, 3.95]) put(B(0.5, 3.9, 0.5, x + e, 1.95, 0.2), m, 'white'); if (R() < 0.8) { const c = new THREE.PlaneGeometry(4.6, 1.75); c.rotateY(Math.PI); c.translate(x + R() * 2 - 1, 0.86, -0.5 - R()); const u = c.attributes.uv, o = R(); for (let j = 0; j < 4; j++) u.setX(j, u.getX(j) * 0.17 + o); put(c, m, 'crowd'); } } put(B(9.96, 1.05, 0.16, x, 4.3, 0.36), m, 'dark'); put(B(9.96, 0.1, 0.18, x, 3.82, 0.34), m, 't_' + t.id); { const g = new THREE.PlaneGeometry(9.6, 0.86); g.rotateY(Math.PI); g.translate(x, 4.36, 0.26); const u = g.attributes.uv; for (let j = 0; j < 4; j++) u.setY(j, (3 - ((q / 10) | 0) + u.getY(j)) / 4); put(g, m, 'names'); } if (q % 2) put(B(5.6, 0.12, 0.1, x, 3.5, 0.3), m, 'tube'); }
     for (let k = -3; k <= 3; k++) { taken.push([...spot(m, k * 62, 7), 42]); bright.push([...spot(m, k * 62, 0), 44, 0.95]); } }
   // team blocks along the pit boxes
-  TEAMS.forEach((t, k) => { const s = L - 130 + k * 40, m = frame(s, 20.6); put(B(6.2, 0.04, 2.4, 0, 0.05, 0), m, 't_' + t.id); const p = frame(s, 12.6); put(B(5.4, 0.9, 0.9, 0, 0.45, 0), p, 'dark'); put(B(5, 0.62, 0.08, 0, 1.42, -0.1), p, 'garage'); for (const e of [-2.6, 2.6]) put(B(0.1, 2.6, 0.1, e, 1.3, 0.5), p, 'steel'); put(B(5.8, 0.14, 2.2, 0, 2.62, 0.2), p, 't_' + t.id); put(B(5.8, 0.4, 0.06, 0, 2.44, -0.9), p, 't_' + t.id); });
+  TEAMS.forEach((t, k) => { const s = L + boxAt(k), m = frame(s, 20.6); put(B(6.2, 0.04, 2.4, 0, 0.05, 0), m, 't_' + t.id); const p = frame(s, 12.6); put(B(5.4, 0.9, 0.9, 0, 0.45, 0), p, 'dark'); put(B(5, 0.62, 0.08, 0, 1.42, -0.1), p, 'garage'); for (const e of [-2.6, 2.6]) put(B(0.1, 2.6, 0.1, e, 1.3, 0.5), p, 'steel'); put(B(5.8, 0.14, 2.2, 0, 2.62, 0.2), p, 't_' + t.id); put(B(5.8, 0.4, 0.06, 0, 2.44, -0.9), p, 't_' + t.id); });
 
   if (def.id === 'rivermere') rivermere(); else { openTrack(); ({ city, desert, alpine })[theme](); }
 
@@ -263,7 +264,8 @@ export function buildWorld(scene, T, font) {
   // grass beside the road; beds: where it may grow at each step of the lap, from the edge of the road to the wall or the gravel, left then right
   const lawn = theme === 'city' ? null : new Turf(T, map(S.ground === 'grass' ? 'grass' : 'sand', S.ground === 'grass' ? TX.grass : TX.sand), S.verge, theme === 'desert', i => { const bed = sd => { if (sd > 0 && inPit(i)) return [0, 0]; const w = wallAt(i, sd) - 0.04, g = sd < 0 ? T.gravelL : T.gravelR; return [T.kerb[i] ? 8.56 : 7.02, g[i] ? Math.min(w, lerp(w, 12, edge(g, i))) : w]; }; return [...bed(-1), ...bed(1)]; }); if (lawn) root.add(lawn.root);
   const lit = lampMap(T, lamps, bright, oasis ? 280 : 170); let ledOn = false, base = null, dusk = -1;
-  return { root, har, oas, val, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
+  const fine = lawn ? [lawn.root] : []; root.traverse(o => { if (['people', 'walkers', 'wire', 'cable', 'outdoors', 'tents', 'bulbs', 'jackdaws'].includes(o.material?.name)) fine.push(o); }); // too small to be seen in a mirror
+  return { root, fine, har, oas, val, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
     lawn,
     lights(k) { starts.forEach((m, i) => { m.emissiveIntensity = i < k ? 5 : 0; }); },
     // thick air hides the mountains first

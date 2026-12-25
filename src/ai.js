@@ -4,6 +4,7 @@ import { gripOf, powerAt } from './physics.js';
 import { mistake, lose, kerbside } from './trouble.js';
 import { wary, misjudge } from './sight.js';
 import { mend } from './breakage.js';
+import { boxAt } from './pitstop.js';
 
 // Moves a car along the circuit using the same power, drag and grip numbers as the player.
 export function stepRail(c, dt, race) {
@@ -100,7 +101,7 @@ export function stepRail(c, dt, race) {
     if (c.pit.phase === 'entry') { if (ss > PIT.entry) { want = PIT.d; maxLat = 9; c.pit.lane = ss > PIT.entry + 30; } target = Math.min(target, Math.sqrt(PIT.limit ** 2 + 2 * 22 * Math.max(0, PIT.lane0 - ss))); if (ss > PIT.lane0) c.pit.phase = 'lane'; }
     if (c.pit.phase === 'lane') {
       // if the other car of the team is still being served, wait right behind it
-      const mate = race.cars.some(o => o !== c && o.team === c.team && o.pit?.phase === 'stop'), box = -130 + c.team * 40 - (mate ? 7.2 : 0), left = box - ss; want = left < 24 && left > -3 ? PIT.d + 3.6 : PIT.d; maxLat = 6;
+      const mate = race.cars.some(o => o !== c && o.team === c.team && o.pit?.phase === 'stop'), box = boxAt(c.team) - (mate ? 7.2 : 0), left = box - ss; want = left < 24 && left > -3 ? PIT.d + 3.6 : PIT.d; maxLat = 6;
       target = Math.min(PIT.limit, Math.sqrt(Math.max(0, 2 * 13 * (left - 0.3))));
       if (left < 0.8 && c.v < 5 && !mate) { c.pit.phase = 'stop'; c.pit.pen = c.pen || 0; c.pit.t = 2.3 + rnd() * 0.5 + c.damage * 4 + c.pit.pen; c.pit.total = c.pit.t; c.v = 0; }
     }

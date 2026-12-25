@@ -23,6 +23,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   pickS('lines', 'lines', [[0, 'Automatic'], [1080, 'Full HD'], [1440, '1440p'], [2160, '4K']], () => save.lines, v => { save.lines = v; picture(); });
   pickS('steady', 'steady', [[true, 'On'], [false, 'Off']], () => save.steady, v => { save.steady = v; picture(); });
   pickS('smear', 'smear', [[true, 'On'], [false, 'Off']], () => save.smear, v => { save.smear = view.smear = v; });
+  pickS('mirrors', 'mirrors', [[true, 'On'], [false, 'Off']], () => save.mirrors, v => { save.mirrors = view.mirrors.on = v; });
   $('sLook').onclick = () => { $('set').close(); sayLook(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
   pickS('cine', 'cine', [[true, 'On'], [false, 'Off']], () => save.cine, v => { save.cine = v; });
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });
