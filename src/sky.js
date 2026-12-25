@@ -28,7 +28,7 @@ const STORM = { // rain, and changing weather once the storm is overhead: how mu
   sunset: { hor: [0.40, 0.29, 0.24], zen: [0.10, 0.105, 0.135], lit: [1.5, 0.8, 0.42], tint: 0xa9b0c6, sun: 0.08, hemi: 2, env: 1.6, amb: 0.7, eye: 1.1 },
   night: { hor: [0.046, 0.043, 0.050], zen: [0.010, 0.012, 0.017], lit: [0.07, 0.08, 0.11], tint: 0x4a5a7a, sun: 1, hemi: 1.35, env: 1.3, amb: 0.95, eye: 1.18 },
 };
-const GLOW = { city: [0.22, 0.13, 0.06], park: [0.04, 0.028, 0.018], desert: [0.07, 0.045, 0.024], alpine: [0.02, 0.018, 0.02] }; // town lights on the horizon at night
+const GLOW = { woods: [0.03, 0.022, 0.018], city: [0.22, 0.13, 0.06], park: [0.04, 0.028, 0.018], desert: [0.07, 0.045, 0.024], alpine: [0.02, 0.018, 0.02] }; // town lights on the horizon at night
 
 // ---------------------------------------------------------------- sky
 // hashed with whole numbers: rounding in fractional maths differs between neighbouring cells on some graphics chips and leaves hard edges

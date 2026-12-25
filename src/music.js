@@ -4,7 +4,7 @@ import { law } from './loudness.js';
 import { Setlist } from './setlist.js';
 export { STYLES };
 // which piece suits which circuit, for players who leave the choice to the game
-export const SUITS = { rivermere: 'dnb', meridian: 'wave', zahra: 'sand', kessel: 'film' };
+export const SUITS = { rivermere: 'dnb', meridian: 'wave', zahra: 'sand', kessel: 'film', thornwick: 'rock' };
 // a pause for the page to breathe; the short kind is a message, because timers are slowed down in background tabs.
 // While somebody is driving, work goes on only once in every picture, after that picture has been drawn, so writing music never costs the race its smoothness
 let gentle = false; const message = r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); };

@@ -70,6 +70,7 @@ const ridged = (x, y, oct) => { let s = 0, a = 0.5, w = 1, f = 1; for (let k = 0
 const LOOK = {
   // near and far edge, height, size of the features, forest line, snow line, colours of forest and rock
   park: { r: [2100, 5600], high: 470, scale: 1250, wood: 400, snow: 560, green: [0.035, 0.07, 0.035], rock: [0.17, 0.175, 0.18], base: 0.55, haze: 5400 }, alpine: { r: [1900, 5600], high: 900, scale: 1050, wood: 420, snow: 560, green: [0.03, 0.06, 0.03], rock: [0.19, 0.19, 0.195], base: 0.4, haze: 7000 }, desert: { r: [1500, 4200], high: 260, scale: 900, wood: -1, snow: 1e9, green: [0.55, 0.36, 0.2], rock: [0.5, 0.31, 0.17], base: 0.3, haze: 5200, dunes: true },
+  woods: { r: [1900, 5200], high: 250, scale: 1500, wood: 900, snow: 1e9, green: [0.17, 0.088, 0.026], rock: [0.17, 0.16, 0.15], base: 0.8, haze: 4300 },
 };
 export const RANGE = Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, v.haze]));
 const mounts = {};

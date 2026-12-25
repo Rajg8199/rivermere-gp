@@ -4,7 +4,7 @@ import { TRACKS } from './tracks.js';
 export const MODES = {
   race: { name: 'Grand Prix', about: 'Tyre wear and pit stops', go: 'Start race' },
   career: { name: 'Career', about: 'Build your own team, season by season', go: 'Start round' },
-  season: { name: 'Championship', about: 'Six rounds with points for every place', go: 'Start round' },
+  season: { name: 'Championship', about: 'Seven rounds with points for every place', go: 'Start round' },
   knockout: { name: 'Elimination', about: 'The last car drops out', go: 'Start elimination' },
   trial: { name: 'Time trial', about: 'Alone against the ghost of your best lap', go: 'Start time trial' },
   drift: { name: 'Drift challenge', about: 'Two minutes to score with long, clean slides', go: 'Start drift challenge' },
@@ -19,12 +19,13 @@ export const medal = pts => MEDALS.find(m => pts >= m[1])?.[0] || null;
 export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const ROUNDS = [
   { track: 'rivermere', reverse: false, time: 'sunset', sky: 'dry' }, { track: 'meridian', reverse: false, time: 'night', sky: 'mixed' }, { track: 'kessel', reverse: false, time: 'day', sky: 'snow' },
-  { track: 'zahra', reverse: true, time: 'day', sky: 'dry' }, { track: 'rivermere', reverse: true, time: 'day', sky: 'rain' }, { track: 'zahra', reverse: false, time: 'night', sky: 'dry' },
+  { track: 'zahra', reverse: true, time: 'day', sky: 'dry' }, { track: 'rivermere', reverse: true, time: 'day', sky: 'rain' }, { track: 'zahra', reverse: false, time: 'night', sky: 'dry' }, { track: 'thornwick', reverse: false, time: 'sunset', sky: 'dry' },
 ];
 // a season of the career, which visits every circuit in both directions
 export const CALENDAR = [
   { track: 'rivermere', reverse: false, time: 'day', sky: 'dry' }, { track: 'meridian', reverse: false, time: 'sunset', sky: 'dry' }, { track: 'kessel', reverse: false, time: 'day', sky: 'mixed' }, { track: 'zahra', reverse: false, time: 'night', sky: 'dry' },
   { track: 'rivermere', reverse: true, time: 'sunset', sky: 'mixed' }, { track: 'kessel', reverse: true, time: 'day', sky: 'snow' }, { track: 'meridian', reverse: true, time: 'night', sky: 'rain' }, { track: 'zahra', reverse: true, time: 'day', sky: 'dry' },
+  { track: 'thornwick', reverse: false, time: 'day', sky: 'dry' }, { track: 'thornwick', reverse: true, time: 'sunset', sky: 'mixed' },
 ];
 export const nameOf = o => TRACKS[o.track].name + (o.reverse ? ' reverse' : '');
 export const placeOf = o => [nameOf(o), TIMES[o.time][1], SKIES[o.sky][1]].filter(Boolean).join(' ');

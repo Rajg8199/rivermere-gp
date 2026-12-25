@@ -2,7 +2,7 @@
 import { EVENTS, LIFE, LOOPS, SPACE, shell, space } from '../src/places.js'; import { SR } from '../src/dsp.js'; import { TRACKS } from '../src/tracks.js';
 let bad = 0; const ok = (name, good, note = '') => { if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} ${name}${note ? '  ' + note : ''}`); };
 const rms = (a, from = 0, to = a.length) => { let q = 0; for (let i = from; i < to; i++) q += a[i] * a[i]; return Math.sqrt(q / Math.max(1, to - from)); }, peak = a => a.reduce((m, v) => Math.max(m, Math.abs(v)), 0), fine = a => a.every(Number.isFinite), db = v => 20 * Math.log10(v + 1e-9);
-const themes = [...new Set(Object.values(TRACKS).map(t => t.theme))]; ok('every circuit has its own echo and its own life', themes.length === 4 && themes.every(t => SPACE[t] && LIFE[t]), themes.join(', '));
+const themes = [...new Set(Object.values(TRACKS).map(t => t.theme))]; ok('every circuit has its own echo and its own life', themes.length === 5 && themes.every(t => SPACE[t] && LIFE[t]), themes.join(', '));
 // how long an echo takes to fall by 30 dB, measured from the back
 const fall = a => { let q = 0; const e = new Float64Array(a.length); for (let i = a.length - 1; i >= 0; i--) e[i] = q += a[i] * a[i]; const k = e.findIndex(v => v < e[0] * 1e-3); return (k < 0 ? a.length : k) / SR; }; const len = {}, loud = {};
 for (const t of themes) { const [l, r] = space(t); len[t] = fall(l); loud[t] = rms(l) * Math.sqrt(l.length) * SPACE[t].send; let same = 0; for (let i = 0; i < l.length; i += 7) if (l[i] === r[i] && l[i]) same++; ok(`${t}: the echo is clean, differs between the ears and dies away`, fine(l) && fine(r) && !same && rms(l, l.length - 2000) < 0.004, `${len[t].toFixed(2)} s, ${db(loud[t]).toFixed(1)} dB`); }

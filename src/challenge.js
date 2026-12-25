@@ -2,7 +2,7 @@ import { TRACKS } from './tracks.js';
 import { STEP, TIMES, SKIES, keyOf, placeOf } from './modes.js';
 // A lap to beat, packed into a link. The whole lap travels in the address itself, after the #, so no server ever sees it and nobody needs an account.
 export const HOME = 'https://rivermere-gp.vercel.app/';
-const ORDER = ['rivermere', 'meridian', 'zahra', 'kessel', 'sorrel'], SKY = ['dry', 'rain', 'snow'], CLOCK = ['day', 'sunset', 'night'], VERSION = 1, EVERY = 2; // the order may only ever grow at the end, or old links would lead to the wrong circuit
+const ORDER = ['rivermere', 'meridian', 'zahra', 'kessel', 'thornwick'], SKY = ['dry', 'rain', 'snow'], CLOCK = ['day', 'sunset', 'night'], VERSION = 1, EVERY = 2; // the order may only ever grow at the end, or old links would lead to the wrong circuit
 const check = b => { let x = 1, y = 0; for (const v of b) { x = (x + v) % 251; y = (y + x) % 251; } return [x, y]; };
 const text = b => { let s = ''; for (const v of b) s += String.fromCharCode(v); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export const cleanNick = s => String(s || '').replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14);

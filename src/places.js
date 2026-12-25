@@ -8,6 +8,7 @@ export const SPACE = {
   park: { taps: [[0.021, 0.5], [0.034, 0.42], [0.052, 0.36], [0.079, 0.3], [0.118, 0.24], [0.171, 0.18]], tail: 0.34, ring: 1.3, dull: 3600, send: 1 },
   city: { taps: [[0.013, 0.6], [0.019, 0.55], [0.028, 0.5], [0.041, 0.46], [0.058, 0.42], [0.083, 0.36], [0.117, 0.31], [0.16, 0.27], [0.215, 0.22], [0.29, 0.17]], tail: 0.5, ring: 2.1, dull: 4400, send: 1.7 },
   desert: { taps: [[0.024, 0.34], [0.061, 0.16], [0.13, 0.08]], tail: 0.1, ring: 0.5, dull: 2600, send: 0.45 },
+  woods: { taps: [[0.018, 0.42], [0.031, 0.38], [0.049, 0.33], [0.074, 0.28], [0.112, 0.22], [0.16, 0.17]], tail: 0.4, ring: 1.6, dull: 3000, send: 1.1 },
   alpine: { taps: [[0.026, 0.4], [0.047, 0.34], [0.085, 0.26], [0.14, 0.2]], tail: 0.24, ring: 2.4, dull: 2600, send: 1.15, far: [[0.46, 0.34], [0.78, 0.25], [1.22, 0.17], [1.7, 0.1]] },
 };
 export function space(theme) {
@@ -52,7 +53,7 @@ export const EVENTS = {
 // how often something is heard round each circuit: seconds between one and the next, loudness, and when it makes sense. A: the weather, time and place right now
 const fair = A => A.rain < 0.2 && A.snow < 0.2 && !A.storm, day = A => !A.night && fair(A);
 export const LIFE = {
-  park: [], alpine: [['cowbell', 5, 16, 0.11, A => fair(A)], ['bell', 38, 95, 0.15, A => A.town > 0.08]],
+  park: [], woods: [['bell', 34, 90, 0.14, A => A.town > 0.08], ['dove', 9, 26, 0.08, A => day(A)]], alpine: [['cowbell', 5, 16, 0.11, A => fair(A)], ['bell', 38, 95, 0.15, A => A.town > 0.08]],
   desert: [['camel', 14, 40, 0.13, A => fair(A) && A.town > 0.1], ['toot', 11, 30, 0.07, A => A.town > 0.02], ['dove', 6, 18, 0.12, A => day(A) && A.town > 0.1]],
   city: [['halyard', 3, 11, 0.12, A => A.sea > 0.35], ['toot', 14, 44, 0.05, () => true]],
 };
