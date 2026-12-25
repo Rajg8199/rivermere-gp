@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEAMS, rng, clamp, lerp, smooth } from './spec.js';
+import { TEAMS, STOCK, rng, clamp, lerp, smooth } from './spec.js';
 import { weatherize, W } from './sky.js';
 import { texture, canvas } from './tex.js';
 const TAU = Math.PI * 2, std = o => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
@@ -48,7 +48,9 @@ export const gantryArt = (def, font) => texture(1536, 100, (g, w, h) => { g.fill
 
 // the boards on the bridges over the road: two sponsors and the event itself, one above the other in a single picture
 export const bridgeArt = (def, font) => texture(2048, 768, (g, w, h) => { const H = h / 3, A = def.accent, ink = '#101215', name = (y, t, c) => { g.font = `italic 850 120px ${font}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = c; g.fillText(t, w / 2, y + H * 0.54, w - 760); }; g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = A; g.fillRect(0, H, w, H); for (const [y, c] of [[0, A], [H, ink], [H * 2, A]]) { slashes(g, 60, y, H, 2, c); slashes(g, w - 420, y, H, 2, c); } name(0, 'Tidewell Bank', '#f4f3ef'); name(H, 'Harrow & Pike', '#fff'); brand(g, def, font, w / 2, H * 2.54, def.brand[0].length > 10 ? 110 : 140); });
-export const teamNames = font => texture(1024, 96 * TEAMS.length, (g, w, h) => { g.fillStyle = '#16181b'; g.fillRect(0, 0, w, h); TEAMS.forEach((t, i) => { slashes(g, 40, i * 96, 96, 2, t.main); g.font = `italic 850 58px ${font}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f3ef'; g.fillText(t.name.toUpperCase(), w / 2, i * 96 + 51); }); }, { clamp: true });
+// the boards over the garages, one row for each team. nameRow draws a single row again, for a team that moves in
+export const nameRow = (g, w, i, t, font) => { g.fillStyle = '#16181b'; g.fillRect(0, i * 96, w, 96); slashes(g, 40, i * 96, 96, 2, t.main); g.font = `italic 850 58px ${font}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f4f3ef'; g.fillText(t.name.toUpperCase(), w / 2, i * 96 + 51); };
+export const teamNames = font => texture(1024, 96 * STOCK, (g, w) => { for (let i = 0; i < STOCK; i++) nameRow(g, w, i, TEAMS[i], font); }, { clamp: true });
 
 // ---- the catch fence: steel posts that lean over the track at the top, cables, and wire mesh between them
 const meshArt = () => texture(256, 256, (g, w) => { g.clearRect(0, 0, w, w); g.strokeStyle = 'rgba(196,202,206,.95)'; g.lineWidth = 2.2; for (let i = -w; i < w * 2; i += 21.333) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + w, w); g.moveTo(i + w, 0); g.lineTo(i, w); g.stroke(); } });

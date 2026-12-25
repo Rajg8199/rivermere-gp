@@ -103,7 +103,7 @@ export function stepRail(c, dt, race) {
       // if the other car of the team is still being served, wait right behind it
       const mate = race.cars.some(o => o !== c && o.team === c.team && o.pit?.phase === 'stop'), box = boxAt(c.team) - (mate ? 7.2 : 0), left = box - ss; want = left < 24 && left > -3 ? PIT.d + 3.6 : PIT.d; maxLat = 6;
       target = Math.min(PIT.limit, Math.sqrt(Math.max(0, 2 * 13 * (left - 0.3))));
-      if (left < 0.8 && c.v < 5 && !mate) { c.pit.phase = 'stop'; c.pit.pen = c.pen || 0; c.pit.t = 2.3 + rnd() * 0.5 + c.damage * 4 + c.pit.pen; c.pit.total = c.pit.t; c.v = 0; }
+      if (left < 0.8 && c.v < 5 && !mate) { c.pit.phase = 'stop'; c.pit.pen = c.pen || 0; c.pit.t = 2.3 + rnd() * 0.5 + (car.crew || 0) + c.damage * 4 + c.pit.pen; c.pit.total = c.pit.t; c.v = 0; }
     }
     if (c.pit.phase === 'stop') { target = 0; c.v = 0; want = c.d; c.pit.t -= dt; if (c.pit.t <= 0) { c.tyre = { c: c.nextTyre, wear: 0 }; c.tyre.t = 82; c.damage = 0; mend(c); c.stops++; if (c.pit.pen) { c.pen = 0; race.say('served', { car: c }); } c.pit.phase = 'out'; } }
     if (c.pit.phase === 'out') { want = ss < PIT.lane1 ? PIT.d : line; target = ss < PIT.lane1 ? PIT.limit : target; maxLat = 5; if (ss > PIT.lane1 + 25) c.pit.lane = false; if (ss > PIT.exit + 10) c.pit = null; }
@@ -120,7 +120,7 @@ export function stepRail(c, dt, race) {
   target = Math.min(target, follow); const soft = c.pit ? 0 : c.surf; if (soft === 2) target = Math.min(target, 50); else if (soft === 3) target = Math.min(target, 23);
   const v = c.v, boost = c.battery > 0.05 && race.phase === 'race' && !calm && !corner && v > 40 && (attack || c.cover > 0 || (c.battery > 0.85));
   c.boosting = boost && v < target;
-  if (c.boosting) c.battery = Math.max(0, c.battery - dt / 11);
+  if (c.boosting) c.battery = Math.max(0, c.battery - dt / 11 / (car.store ?? 1));
   const lat = v * v * Math.abs(T.lerpAt(T.lineK, s)), cap = latMax(v, CAR.mu * g) * (soft === 2 ? 0.6 : soft === 3 ? 0.62 : 1);
   const cd = CAR.cd * (c.drs ? 0.8 : 1) * (1 - 0.2 * c.tow) * (1 + 0.12 * c.damage), drag = cd * v * v / CAR.m + 0.3 + 9.81 * T.slope[i];
   const trac = cap * 0.56 * Math.sqrt(Math.max(0.15, 1 - (lat / cap) ** 2));

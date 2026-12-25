@@ -3,6 +3,7 @@ import { TRACKS } from './tracks.js';
 // What can be raced, and in which conditions. No page or graphics code here, so the tests can use it.
 export const MODES = {
   race: { name: 'Grand Prix', about: 'Tyre wear and pit stops', go: 'Start race' },
+  career: { name: 'Career', about: 'Build your own team, season by season', go: 'Start round' },
   season: { name: 'Championship', about: 'Six rounds with points for every place', go: 'Start round' },
   knockout: { name: 'Elimination', about: 'The last car drops out', go: 'Start elimination' },
   trial: { name: 'Time trial', about: 'Alone against the ghost of your best lap', go: 'Start time trial' },
@@ -19,6 +20,11 @@ export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 export const ROUNDS = [
   { track: 'rivermere', reverse: false, time: 'sunset', sky: 'dry' }, { track: 'meridian', reverse: false, time: 'night', sky: 'mixed' }, { track: 'kessel', reverse: false, time: 'day', sky: 'snow' },
   { track: 'zahra', reverse: true, time: 'day', sky: 'dry' }, { track: 'rivermere', reverse: true, time: 'day', sky: 'rain' }, { track: 'zahra', reverse: false, time: 'night', sky: 'dry' },
+];
+// a season of the career, which visits every circuit in both directions
+export const CALENDAR = [
+  { track: 'rivermere', reverse: false, time: 'day', sky: 'dry' }, { track: 'meridian', reverse: false, time: 'sunset', sky: 'dry' }, { track: 'kessel', reverse: false, time: 'day', sky: 'mixed' }, { track: 'zahra', reverse: false, time: 'night', sky: 'dry' },
+  { track: 'rivermere', reverse: true, time: 'sunset', sky: 'mixed' }, { track: 'kessel', reverse: true, time: 'day', sky: 'snow' }, { track: 'meridian', reverse: true, time: 'night', sky: 'rain' }, { track: 'zahra', reverse: true, time: 'day', sky: 'dry' },
 ];
 export const nameOf = o => TRACKS[o.track].name + (o.reverse ? ' reverse' : '');
 export const placeOf = o => [nameOf(o), TIMES[o.time][1], SKIES[o.sky][1]].filter(Boolean).join(' ');
@@ -50,9 +56,9 @@ export const paceAt = (ends, level) => { const x = level / 50, w = [(x - 1) * (x
 // the level where the middle rival does this lap time, which leaves as many ahead as behind
 export const levelFor = (ends, time) => { let best = 0, gap = 1e9; for (let n = 0; n <= 100; n += STEP5) { const d = Math.abs(paceAt(ends, n)[2] - time); if (d < gap) { gap = d; best = n; } } return best; };
 
-// ---- the next session, worked out from the saved choices. A championship in progress decides everything except the tyres.
+// ---- the next session, worked out from the saved choices. A championship in progress decides everything except the tyres, and a career also leaves the laps and the level open.
 export function plan(save) {
-  const se = save.mode === 'season' ? save.season : null, live = !!se && se.round < ROUNDS.length, solo = save.mode === 'trial' || save.mode === 'drift', track = TRACKS[save.track] ? save.track : 'rivermere', d = TRACKS[track], own = { track, reverse: !!save.reverse, time: save.time || d.time, sky: save.sky || d.weather };
-  const c = save.mode === 'season' ? ROUNDS[live ? se.round : 0] : { ...own, sky: solo && own.sky === 'mixed' ? 'dry' : own.sky }; return { ...c, mode: MODES[save.mode] ? save.mode : 'race', solo, live, round: live ? se.round : 0, team: live ? se.team : save.team, level: levelOf(live ? se.level : save.level), laps: live ? se.laps : save.laps, cars: GRIDS.includes(live ? se.cars : save.cars) ? (live ? se.cars : save.cars) : 8, tyre: c.sky === 'rain' || c.sky === 'snow' ? save.tyreWet : save.tyre };
+  const career = save.mode === 'career', series = career || save.mode === 'season', R = career ? CALENDAR : ROUNDS, se = career ? save.career : save.mode === 'season' ? save.season : null, live = !!se && se.round < R.length, solo = save.mode === 'trial' || save.mode === 'drift', track = TRACKS[save.track] ? save.track : 'rivermere', d = TRACKS[track], own = { track, reverse: !!save.reverse, time: save.time || d.time, sky: save.sky || d.weather };
+  const c = series ? R[live ? se.round : 0] : { ...own, sky: solo && own.sky === 'mixed' ? 'dry' : own.sky }; return { ...c, mode: MODES[save.mode] ? save.mode : 'race', solo, live, series, career, rounds: R.length, round: live ? se.round : 0, team: live ? se.team : TEAMS[save.team] ? save.team : 0, level: levelOf(live && !career ? se.level : save.level), laps: live && !career ? se.laps : save.laps, cars: GRIDS.includes(live ? se.cars : save.cars) ? (live ? se.cars : save.cars) : 8, tyre: c.sky === 'rain' || c.sky === 'snow' ? save.tyreWet : save.tyre };
 }
-export const planText = p => { const where = placeOf(p); return { race: `${p.laps} laps of ${where}`, season: `Round ${p.round + 1} of ${ROUNDS.length}, ${p.laps} laps of ${where}`, knockout: `Last car standing, ${where}`, trial: `Flying laps of ${where}`, drift: `Two minutes on the clock, ${where}` }[p.mode]; };
+export const planText = p => { const where = placeOf(p); return { race: `${p.laps} laps of ${where}`, season: `Round ${p.round + 1} of ${p.rounds}, ${p.laps} laps of ${where}`, career: `Round ${p.round + 1} of ${p.rounds}, ${p.laps} laps of ${where}`, knockout: `Last car standing, ${where}`, trial: `Flying laps of ${where}`, drift: `Two minutes on the clock, ${where}` }[p.mode]; };

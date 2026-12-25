@@ -30,7 +30,8 @@ export const TEAMS = [
 ];
 // how many cars may start, and which teams they come from: the player's own team always gets in
 export const GRIDS = [8, 12, 16, 20];
-export const fieldOf = (cars, team) => { const n = Math.min(TEAMS.length, Math.max(1, Math.round(cars / 2))), list = TEAMS.map((_, i) => i).slice(0, n); if (team !== undefined && !list.includes(team)) list[n - 1] = team; return list; };
+export const STOCK = TEAMS.length, MINE = STOCK, enter = team => { TEAMS[MINE] = team; }; // the ten teams everybody meets, and the place behind them for the player's own team in a career
+export const fieldOf = (cars, team) => { const n = Math.min(STOCK, Math.max(1, Math.round(cars / 2))), list = Array.from({ length: n }, (_, i) => i); if (team !== undefined && !list.includes(team)) list[n - 1] = team; return list; };
 export const EVEN = { power: 1, aero: 1, frail: 1 }; // time trials and drift challenges: the same car for everyone
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;

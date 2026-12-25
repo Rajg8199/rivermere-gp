@@ -94,7 +94,7 @@ export function stepPhysics(c, inp, dt, T, opt) {
   if (vx < 1.2 && brake > 0.3 && thr < 0.1) { c.revT = (c.revT || 0) + dt; if (c.revT > 0.35) reverse = true; } else if (vx > 0.5 || thr > 0.1) c.revT = 0;
   let P = CAR.power * (c.car?.power ?? 1) * (1 - 0.1 * c.damage) * powerAt(c.rpm || 9000) * (c.shift > 0.09 ? 0.45 : 1);
   c.boosting = !!(inp.boost && c.battery > 0.002 && thr > 0.5 && vx > 15);
-  if (c.boosting) { P += CAR.boostPower; c.battery = Math.max(0, c.battery - dt / 11); }
+  if (c.boosting) { P += CAR.boostPower; c.battery = Math.max(0, c.battery - dt / 11 / (c.car?.store ?? 1)); }
   const push = thr * Math.min(P / Math.max(v, 8), 15500); let lim = capR;
   c.spin = 0;
   if (opt.tc) lim = capR * Math.max(0.42, Math.sqrt(Math.max(0, 1 - useR * useR * 0.92))) * 0.96;

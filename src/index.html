@@ -36,6 +36,7 @@
         <fieldset><legend class="vh">Mode</legend><div id="modes"></div></fieldset>
       </div>
       <aside id="badge"><h2 id="bN"></h2><p id="bT"></p><dl id="bF" class="figs"></dl></aside>
+      <aside id="careerBox" hidden><h2 id="caN"></h2><p id="caW"></p><dl class="lines" id="caF"></dl><div class="acts"><button type="button" id="openHq">Team headquarters</button></div><button type="button" class="link" id="caNew">Start a new career</button></aside>
       <aside id="seasonBox" hidden><h2>Championship</h2><p id="seRound"></p><ol id="seDates"></ol><ol id="seTable"></ol><button type="button" class="link" id="seNew">Start again</button></aside>
       <button type="button" id="event"><span class="nm"><span class="over" id="evO">Next event</span><strong id="evN"></strong><span id="evR"></span></span><img id="evI" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt=""><span class="mp" id="evM"></span><span class="fx" id="evF"></span><span class="cd" id="evC"></span></button>
     </div>
@@ -124,6 +125,18 @@
 <dialog id="tune"><h2 id="tuneN"></h2><p class="hint" id="tuneW"></p>
   <div class="cols"><div class="opts" id="tuneL"></div><div><dl class="figs" id="tuneF"></dl><p class="hint">Measured on a test road with fresh soft tyres. The small numbers are the difference from the standard car.</p></div></div>
   <div class="acts"><button class="go" id="tuneOk">Done</button><button type="button" id="tuneA">Engineer&#8217;s setup</button><button type="button" id="tuneP">Standard</button></div></dialog>
+<dialog id="hq"><header class="bank"><div><h2 id="hqN"></h2><p class="hint" id="hqW"></p></div><p><span>In the bank</span><b id="hqM" role="status"></b></p></header>
+  <div class="cols"><section><h3>The car and the crew</h3><ul id="hqP"></ul></section>
+    <section><h3>Your second driver</h3><div id="hqD" class="picks"></div></section></div>
+  <div class="cols hqb"><section><h3>Teams this season</h3><ol id="hqT"></ol></section><section><h3 id="hqL"></h3><ul id="hqI"></ul></section></div>
+  <div class="acts"><button class="go" id="hqGo"></button><button type="button" id="hqPaint">Name and paint</button><button type="button" id="hqOk">Close</button></div></dialog>
+<dialog id="team"><h2 id="tmH"></h2>
+  <div class="cols"><div class="opts">
+    <div class="pair"><label for="tmName">Team name<input type="text" id="tmName" maxlength="12" autocomplete="off" spellcheck="false" placeholder="My Team"></label><label for="tmNum">Car number<input type="number" id="tmNum" min="1" max="99" inputmode="numeric"></label></div>
+    <fieldset><legend>Main colour</legend><div class="dots" id="tmMain"></div></fieldset><fieldset><legend>Second colour</legend><div class="dots" id="tmDeep"></div></fieldset>
+    <fieldset><legend>Paint scheme</legend><div class="seg nine" id="tmPaint"></div></fieldset></div>
+    <figure id="tmPic"></figure></div>
+  <div class="acts"><button class="go" id="tmOk"></button><button type="button" id="tmNo">Cancel</button></div></dialog>
 <dialog id="sound"><h2>Sound and music</h2>
   <div class="cols even"><div class="opts" id="sndL">
     <fieldset><legend>Engine</legend><div class="seg" id="engs"></div><p class="hint" id="engT"></p></fieldset>

@@ -1,8 +1,8 @@
-import { TEAMS, clamp, smooth } from './spec.js';
+import { STOCK, clamp, smooth } from './spec.js';
 import { PIT } from './track.js';
 // How a pit stop runs, worked out from the clock of the stop alone. Nothing here draws anything, so the tests can use it.
-export const BOXES = TEAMS.length; // how many teams share the pit lane
-export const boxAt = team => -285 + team * (360 / (BOXES - 1)); // metres before (minus) or after the start line: the middle of each team's four garage doors
+export const BOXES = STOCK; // how many teams share the pit lane
+export const boxAt = team => -285 + Math.min(team, BOXES - 1) * (360 / (BOXES - 1)); // metres before (minus) or after the start line: the middle of each team's four garage doors. The player's own team moves in where the tenth one was
 export const BOXD = PIT.d + 3.6;
 const LATE = [0, 0.07, 0.03, 0.11]; // the four corners never finish at exactly the same moment
 // p: t seconds left, total, and pen, a penalty that is served before anybody may touch the car. nose: is a new front wing needed?

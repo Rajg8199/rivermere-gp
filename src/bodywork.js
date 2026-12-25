@@ -32,7 +32,7 @@ const STYLE = {
 
 // q: how finely the shape is drawn, from 1 for a close-up to 0.2 for a car far away
 export function shape(team, q = 1) {
-  const tm = TEAMS[team], Y = STYLE[tm.id], fine = q > 0.55, some = q > 0.3, N = (n, lo = 3) => Math.max(lo, Math.round(n * q)), M = tm.main, light = tm.trim === '#ffffff', body = new Kit(), both = (g, c, f) => { if (!f) { const o = mirror(g), d = (ART[c + 'L'][0] - ART[c + 'R'][0]) / SHEET[0]; for (let i = 0; i < o.uv.length; i += 2) o.uv[i] += d; body.add(g, '#ffffff', PAINT); body.add(o, '#ffffff', PAINT); return; } body.add(g, c, f); body.add(mirror(g), c, f); };
+  const tm = TEAMS[team], Y = STYLE[tm.paint || tm.id], fine = q > 0.55, some = q > 0.3, N = (n, lo = 3) => Math.max(lo, Math.round(n * q)), M = tm.main, light = tm.trim === '#ffffff', body = new Kit(), both = (g, c, f) => { if (!f) { const o = mirror(g), d = (ART[c + 'L'][0] - ART[c + 'R'][0]) / SHEET[0]; for (let i = 0; i < o.uv.length; i += 2) o.uv[i] += d; body.add(g, '#ffffff', PAINT); body.add(o, '#ffffff', PAINT); return; } body.add(g, c, f); body.add(mirror(g), c, f); };
 
   // ---- nose and chassis, open on top for the driver
   const rim = profile([[0.8, 0.12], [0.7, 0.17], [0.52, 0.215], [0.3, 0.235], [0.1, 0.235], [-0.04, 0.21], [-0.1, 0.18]]), open = x => smooth(0.752, 0.705, x) * smooth(-0.075, -0.03, x), nw = 1 + 0.1 * Y.nose;

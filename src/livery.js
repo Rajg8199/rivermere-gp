@@ -54,8 +54,8 @@ const SAY = {
 };
 
 export function drawLivery(tm, font, scale = 1, test = false) {
-  const [W, H] = SHEET; return canvas(W * scale, H * scale, g => {
-    g.scale(scale, scale); const X = x => (x - TAIL) / (NOSE - TAIL) * W, { main: M, trim: Tr } = tm, light = Tr === '#ffffff', deep = DEEP[tm.id], [s1, s2, s3] = SPON[tm.id], n = String(NUM[tm.id]);
+  const [W, H] = SHEET, id = tm.paint || tm.id; return canvas(W * scale, H * scale, g => { // a team of the player's own borrows one of the paint schemes
+    g.scale(scale, scale); const X = x => (x - TAIL) / (NOSE - TAIL) * W, { main: M, trim: Tr } = tm, light = Tr === '#ffffff', arrow = id === 'solenne' || id === 'norrvik', deep = tm.deep || DEEP[id], [s1, s2, s3] = SPON[id], n = String(tm.num || NUM[id]);
     const Y = (part, side, v) => { const [a, b] = STRIP[part + side], m = 0.004; return H * (1 - (a + m + (b - a - 2 * m) * v)); }, both = f => { f('R'); f('L'); }, face = (px, w = 850, wide = 'expanded', style = 'italic') => { g.font = `${style} ${w} ${px}px ${font}`; g.fontStretch = wide; };
     const inside = (part, s, f) => { g.save(); g.beginPath(); g.rect(0, Y(part, s, 1.03), W, Y(part, s, -0.03) - Y(part, s, 1.03)); g.clip(); f(); g.restore(); };
     // a shape through [x, v] points with smooth sides; a third value keeps a sharp corner
@@ -69,8 +69,8 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     if (test) { const hue = { hull: 0, cowl: 120, pod: 220 }; for (const p of ['hull', 'cowl', 'pod']) { for (let i = 0; i < 20; i++) { both(s => { g.fillStyle = `hsl(${hue[p]} 80% ${i % 2 ? 40 : 65}%)`; g.fillRect(0, Y(p, s, (i + 1) / 20), W, Y(p, s, i / 20) - Y(p, s, (i + 1) / 20) + 1); }); for (const x of [1.9, -0.1, -1]) text(p, x - i * 0.035, (i + 0.5) / 20, String(i), 15, '#fff', { style: '' }); } for (let x = -2.5; x < 3; x += 0.25) line(p, [[x, 0], [x, 1]], x % 1 ? 'rgba(0,0,0,.6)' : '#fff', 2); } return; }
 
     // ---- main colours
-    if (OWN[tm.id]) OWN[tm.id]({ area, band, M, Tr, deep });
-    else if (light) {
+    if (OWN[id]) OWN[id]({ area, band, M, Tr, deep });
+    else if (arrow) {
       area('hull', M, [[NOSE, 0.3, 1], [2.72, 0.28], [2.45, 0.32], [2.1, 0.46], [1.75, 0.6], [1.35, 0.665], [0.9, 0.675], [0.62, 0.68, 1], [0.62, 0.62], [0.2, 0.6], [-0.7, 0.6, 1], [-0.7, 1.05, 1], [NOSE, 1.05, 1]]);
       area('cowl', M, [[0.1, -0.1, 1], [-0.3, -0.1, 1], [-0.55, 0.12], [-0.8, 0.32], [-1.15, 0.46], [-1.6, 0.5], [-2.3, 0.56, 1], [-2.3, 0.72, 1], [-1.8, 0.78], [-1.3, 0.92], [-1.0, 1.05, 1], [0.1, 1.05, 1]]);
       area('pod', M, [[0.8, -0.05, 1], [-0.74, -0.05, 1], [-0.66, 0.08], [-0.46, 0.2, 1], [-0.62, 0.32], [-0.92, 0.5, 1], [0.8, 0.5, 1]]);
@@ -79,8 +79,8 @@ export function drawLivery(tm, font, scale = 1, test = false) {
       band('pod', Tr, [[0.5, 0.155], [0.24, 0.215], [0.06, 0.31], [-0.08, 0.5]], [[0.5, 0.147], [0.1, 0.18], [-0.32, 0.262], [-0.62, 0.36], [-0.88, 0.5]]);
       band('pod', deep, [[0.42, 0.146], [0.08, 0.166], [-0.32, 0.246], [-0.64, 0.352], [-0.92, 0.5]], [[0.42, 0.142], [0.06, 0.148], [-0.34, 0.215], [-0.68, 0.335], [-0.98, 0.5]]);
       band('cowl', Tr, [[-0.2, 0.58], [-0.5, 0.545], [-0.85, 0.53], [-1.3, 0.565], [-1.95, 0.62]], [[-0.2, 0.555], [-0.5, 0.48], [-0.85, 0.44], [-1.3, 0.5], [-1.95, 0.575]]);
-      if (tm.id === 'norrvik') { area('hull', Tr, [[NOSE, 0.36, 1], [2.72, 0.4], [2.52, 0.66], [2.36, 1.04, 1], [NOSE, 1.04, 1]]); band('cowl', Tr, [[-0.75, 0.96], [-1.05, 0.88], [-1.5, 0.79], [-2.1, 0.72]], [[-0.85, 0.9], [-1.12, 0.83], [-1.5, 0.745], [-2.1, 0.685]]); }
-    } else if (tm.id === 'halden') {
+      if (id === 'norrvik') { area('hull', Tr, [[NOSE, 0.36, 1], [2.72, 0.4], [2.52, 0.66], [2.36, 1.04, 1], [NOSE, 1.04, 1]]); band('cowl', Tr, [[-0.75, 0.96], [-1.05, 0.88], [-1.5, 0.79], [-2.1, 0.72]], [[-0.85, 0.9], [-1.12, 0.83], [-1.5, 0.745], [-2.1, 0.685]]); }
+    } else if (id === 'halden') {
       area('hull', M, [[NOSE, 0.34, 1], [2.72, 0.32], [2.45, 0.42], [2.1, 0.58], [1.7, 0.7], [1.2, 0.735], [0.3, 0.74, 1], [0.3, 1.05, 1], [NOSE, 1.05, 1]]); area('hull', CARBON, [[2.2, 1.05, 1], [1.75, 0.93], [1.2, 0.9], [0.72, 0.905, 1], [0.72, 1.05, 1]]);
       area('pod', M, [[0.75, 0.05, 1], [0.35, 0.11], [-0.3, 0.2], [-0.72, 0.3, 1], [-0.2, 0.5, 1], [0.12, 0.505], [0.46, 0.47], [0.75, 0.42, 1]]); area('pod', CARBON, [[-0.62, 0.25, 1], [-0.54, 0.24, 1], [-0.02, 0.52, 1], [-0.14, 0.52, 1]]);
       area('cowl', M, [[0.1, 0.72, 1], [-0.25, 0.8], [-0.55, 0.88], [-0.82, 1.05, 1], [0.1, 1.05, 1]]); area('cowl', M, [[-0.62, 0.55, 1], [-1.1, 0.6], [-1.6, 0.68], [-2.3, 0.74, 1], [-2.3, 0.46, 1], [-1.6, 0.4], [-1.05, 0.44]]);
@@ -93,9 +93,9 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     area('hull', '#0c0d0f', [[0.765, 0.835, 1], [0.7, 0.81], [0.5, 0.79], [0.25, 0.782], [0.0, 0.787], [-0.09, 0.82, 1], [-0.09, 1.05, 1], [0.765, 1.05, 1]]);
 
     // ---- names and numbers
-    const on = light ? WHITE : CARBON, S = SAY[tm.id]; if (S) { const [, x, v, px, c, turn, x3, v3, c3, cn, cr] = S; text('pod', x, v, s1, px, c, { wide: 'expanded', turn }); text('cowl', x3, v3, s3, 34, c3, { turn: 0.1 }); text('hull', 1.02, 0.41, s2, 31, WHITE); crown('hull', 2.62, n, 78, cn); crown('hull', 1.62, 'R', 44, cr); }
-    else { text('pod', light ? -0.9 : tm.id === 'halden' ? 0.16 : -0.02, light ? 0.315 : tm.id === 'halden' ? 0.31 : 0.24, s1, light ? 40 : tm.id === 'halden' ? 44 : 37, on, { wide: 'expanded', turn: light ? 0.1 : 0.04 }); if (!light) text('pod', -0.97, tm.id === 'halden' ? 0.32 : 0.36, s2, 30, WHITE, { turn: 0.08 }); text('cowl', -0.62, light ? 0.755 : 0.66, s3, light ? 34 : 36, WHITE, { turn: 0.1 });
-    text('hull', 1.07, 0.545, s2, 33, WHITE); text('hull', 0.86, 0.36, 'R', 22, WHITE); crown('hull', 2.62, n, 78, light ? (tm.id === 'norrvik' ? M : WHITE) : CARBON); crown('hull', 1.78, 'R', 44, light ? WHITE : tm.id === 'halden' ? M : CARBON); }
+    const on = light ? WHITE : CARBON, S = SAY[id]; if (S) { const [, x, v, px, c, turn, x3, v3, c3, cn, cr] = tm.paint ? S.map((q, i) => [4, 8, 9, 10].includes(i) ? on : q) : S; text('pod', x, v, s1, px, c, { wide: 'expanded', turn }); text('cowl', x3, v3, s3, 34, c3, { turn: 0.1 }); text('hull', 1.02, 0.41, s2, 31, WHITE); crown('hull', 2.62, n, 78, cn); crown('hull', 1.62, 'R', 44, cr); }
+    else { text('pod', arrow ? -0.9 : id === 'halden' ? 0.16 : -0.02, arrow ? 0.315 : id === 'halden' ? 0.31 : 0.24, s1, arrow ? 40 : id === 'halden' ? 44 : 37, on, { wide: 'expanded', turn: arrow ? 0.1 : 0.04 }); if (!arrow) text('pod', -0.97, id === 'halden' ? 0.32 : 0.36, s2, 30, WHITE, { turn: 0.08 }); text('cowl', -0.62, arrow ? 0.755 : 0.66, s3, arrow ? 34 : 36, WHITE, { turn: 0.1 });
+    text('hull', 1.07, 0.545, s2, 33, WHITE); text('hull', 0.86, 0.36, 'R', 22, WHITE); crown('hull', 2.62, n, 78, light ? (id === 'norrvik' ? M : WHITE) : CARBON); crown('hull', 1.78, 'R', 44, light ? WHITE : id === 'halden' ? M : CARBON); }
 
     // ---- panel lines, fasteners and cooling slots
     line('hull', [[1.0, 0.12], [0.99, 1]]); line('hull', [[2.33, 0.05], [2.33, 1]]); line('hull', [[1.0, 0.6], [2.33, 0.52]], 'rgba(0,0,0,.35)', 1.6); line('cowl', [[-0.4, 0.05], [-0.42, 1]]); line('cowl', [[-1.62, 0.05], [-1.66, 1]]); line('cowl', [[-0.42, 0.7], [-1.64, 0.66]], 'rgba(0,0,0,.4)', 1.6); line('pod', [[0.48, 0], [0.48, 0.6]]); line('pod', [[-0.92, 0], [-0.86, 0.55]]); line('pod', [[0.48, 0.1], [-0.9, 0.08]], 'rgba(0,0,0,.4)', 1.6);
@@ -109,11 +109,11 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     for (const s of ['R', 'L']) {
       const flip = (w, f) => { if (s === 'L') { g.translate(w, 0); g.scale(-1, 1); } f(); }, shape = (c, p, w, h) => { g.fillStyle = c; g.beginPath(); p.forEach(([a, b], i) => i ? g.lineTo(a * w, b * h) : g.moveTo(a * w, b * h)); g.closePath(); g.fill(); };
       // here across is always tail to nose, so only the lettering has to be turned round
-      panel('tail' + s, light ? M : tm.id === 'halden' ? M : CARBON, (w, h) => { shape(CARBON, [[0, 0.72], [1, 0.52], [1, 1], [0, 1]], w, h); shape(light ? Tr : deep, [[0, 0.66], [1, 0.46], [1, 0.52], [0, 0.72]], w, h); if (tm.id === 'corvane') shape(M, [[0, 0], [1, 0], [1, 0.12], [0, 0.2]], w, h); g.save(); g.translate(w * 0.42, h * 0.3); if (s === 'L') g.scale(-1, 1); name(n, 0, 0, 150, light ? WHITE : tm.id === 'halden' ? CARBON : M); g.restore(); });
+      panel('tail' + s, light ? M : id === 'halden' ? M : CARBON, (w, h) => { shape(CARBON, [[0, 0.72], [1, 0.52], [1, 1], [0, 1]], w, h); shape(light ? Tr : deep, [[0, 0.66], [1, 0.46], [1, 0.52], [0, 0.72]], w, h); if (id === 'corvane') shape(M, [[0, 0], [1, 0], [1, 0.12], [0, 0.2]], w, h); g.save(); g.translate(w * 0.42, h * 0.3); if (s === 'L') g.scale(-1, 1); name(n, 0, 0, 150, light ? WHITE : id === 'halden' ? CARBON : M); g.restore(); });
       panel('nose' + s, CARBON, (w, h) => { shape(M, [[0.06, 0.1], [0.55, 0.42], [0.94, 0.78], [0.94, 0.86], [0.06, 0.86]], w, h); shape(light ? Tr : CARBON, [[0.06, 0.62], [0.5, 0.74], [0.94, 0.8], [0.94, 0.86], [0.06, 0.74]], w, h); g.save(); g.translate(w * 0.32, h * 0.47); if (s === 'L') g.scale(-1, 1); name(s2, 0, 0, 34, light ? WHITE : CARBON, 800); g.restore(); });
     }
     // a fine film of dust that builds towards the back
-    const q = rng(tm.id.length * 7 + 3); for (let i = 0; i < 2600; i++) { const x = q(), y = q() * H * 0.72, f = (1 - x) * 0.5 + 0.1; g.fillStyle = q() < 0.5 ? `rgba(20,18,16,${0.07 * f})` : `rgba(190,175,150,${0.045 * f})`; g.fillRect(x * W, y, 3 + q() * 22, 1 + q() * 1.4); }
+    const q = rng(id.length * 7 + 3); for (let i = 0; i < 2600; i++) { const x = q(), y = q() * H * 0.72, f = (1 - x) * 0.5 + 0.1; g.fillStyle = q() < 0.5 ? `rgba(20,18,16,${0.07 * f})` : `rgba(190,175,150,${0.045 * f})`; g.fillRect(x * W, y, 3 + q() * 22, 1 + q() * 1.4); }
   });
 }
 export const livery = (tm, font, scale = 1, test) => { const t = new THREE.CanvasTexture(drawLivery(tm, font, scale, test)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };

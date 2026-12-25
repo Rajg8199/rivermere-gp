@@ -103,7 +103,7 @@ export class Race {
       if (same && Math.abs(i) > 0.3) st = Math.sign(i) * Math.max(Math.abs(st), Math.min(1, Math.abs(i) * 1.17) ** 2); // a held key reaches full lock
       e.steer = clamp(st, -1, 1);
     }
-    if (this.help > 1) { const V = T.vAt(c.s + c.v * 0.14, gripOf(c) * (1 + Math.min(0, (c.tune?.aero ?? 1) - 1) * 0.62)) * (0.86 - 0.014 * Math.min(6, Math.abs(c.d - T.lerpAt(T.line, c.s + c.v * 0.14)))) * (1 - 0.1 * c.damage); if (c.v > V) { e.throttle = 0; e.brake = Math.max(e.brake, clamp((c.v - V) / 4, 0.1, 1)); } }
+    if (this.help > 1) { const V = T.vAt(c.s + c.v * 0.14, gripOf(c) * (1 + Math.min(0, (c.tune?.aero ?? 1) * (c.car?.aero ?? 1) - 1) * 0.62)) * (0.86 - 0.014 * Math.min(6, Math.abs(c.d - T.lerpAt(T.line, c.s + c.v * 0.14)))) * (1 - 0.1 * c.damage); if (c.v > V) { e.throttle = 0; e.brake = Math.max(e.brake, clamp((c.v - V) / 4, 0.1, 1)); } }
     return e;
   }
   forecast(dt) { const S = this.sky, soon = S.due, was = this.fit ??= S.best; S.step(dt); if (this.mode !== 'race') return; if (soon !== null && soon > 20 && S.due !== null && S.due <= 20) this.say('rainSoon'); if (soon !== null && S.due === null) this.say('rain'); const now = this.fit = S.kind === 'mixed' ? S.best : was; if (now !== was) this.say('road', { word: S.word, best: now }); }
@@ -130,7 +130,7 @@ export class Race {
     const T = this.track, L = T.length, before = c.total; c.total += ds;
     if (this.phase === 'grid') return;
     c.lapT += dt;
-    const rate = TYRES[c.tyre.c].wear * this.wearScale / L;
+    const rate = TYRES[c.tyre.c].wear * this.wearScale * (c.car.wear ?? 1) / L;
     const fresh = c.tyre.wear; c.tyre.wear = Math.min(1, fresh + Math.max(0, ds) * rate * (0.55 + 0.9 * (c.tyreWork || 0))); if (c.isPlayer) corners(c, dt, c.tyre.wear - fresh);
     if (c.total > (c.maxT ?? -1e9)) {
       const m0 = Math.floor((c.maxT ?? before) / HB), m1 = Math.floor(c.total / HB); for (let m = m0 + 1; m <= m1; m++) if (m >= 0) c.hist[m] = this.raceT; c.maxT = c.total;

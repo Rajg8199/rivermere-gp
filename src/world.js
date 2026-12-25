@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALF, PIT, bridgeSpots } from './track.js';
-import { TEAMS, clamp, lerp, smooth, rng } from './spec.js';
+import { TEAMS, STOCK, clamp, lerp, smooth, rng } from './spec.js';
 import { boxAt } from './pitstop.js';
 import { SUN, W, FRONT, weatherize, lampMap } from './sky.js';
 import * as TX from './tex.js';
@@ -9,10 +9,11 @@ import { Turf } from './turf.js';
 import { planHarbour, Harbour } from './harbour.js';
 import { planOasis, Oasis } from './oasis.js';
 import { planValley, Valley } from './valley.js';
-import { Crowd, wallArt, wallMap, fasciaArt, gantryArt, bridgeArt, teamNames, fence, mountains, flags, RANGE } from './scenery.js';
+import { Crowd, wallArt, wallMap, fasciaArt, gantryArt, bridgeArt, teamNames, nameRow, fence, mountains, flags, RANGE } from './scenery.js';
 const V3 = THREE.Vector3;
 
 // Materials and textures are made once and shared by every circuit, so changing track only rebuilds shapes.
+let guest = ''; // the player's own team, if its name hangs over the last garages
 const lib = {}, maps = {}, mat = (k, f) => lib[k] ||= f(), map = (k, f) => maps[k] ||= f();
 const std = o => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...o }), off = k => ({ polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 2 });
 
@@ -131,7 +132,7 @@ export function buildWorld(scene, T, font) {
   const plain = (k, o) => mat(k, () => weatherize(std({ name: k, ...o }))), mats = { conc, accent: plain('accent' + def.id, { color: def.accent, roughness: 0.45 }), seat: plain('seat', { color: 0x3a4047, roughness: 0.6 }), fascia: mat('fascia' + def.id, () => weatherize(std({ name: 'fascia', map: fasciaArt(def, font), roughness: 0.5 }), 'plain')), names: mat('names', () => weatherize(std({ name: 'names', map: teamNames(font), roughness: 0.5 }), 'plain')), steel: plain('steel', { color: 0x8d9298, metalness: 0.5, roughness: 0.45 }), dark: plain('dark', { color: 0x23262b }), roof: plain('roof', { color: 0xd8d6d0, roughness: 0.6 }), white: plain('white', { color: 0xf0eee8, roughness: 0.6 }), red: plain('red', { color: 0xc4231f, roughness: 0.5 }), orange: plain('orange', { color: 0xf06a16, roughness: 0.6 }), skin: plain('skin', { color: 0xc08a66 }), wood: plain('wood', { color: 0x74573c }), clay: plain('clay', { color: 0xc8a67c }), tile: plain('tile', { color: 0x6d4334 }), rock: plain('rock', { color: 0x8c7355, roughness: 1 }),
     win: glow('win', 'windows', 'windowsLit'), glass: glow('glass', 'glass', 'glassLit', { roughness: 0.16, metalness: 0.45, envMapIntensity: 1.2 }), crowd: mat('crowd', () => weatherize(std({ name: 'crowd', color: 0xa8a49c, map: map('crowd', TX.crowd), alphaTest: 0.5, side: THREE.DoubleSide }), 'plain')), garage: mat('garage', () => { const t = TX.garage(); return weatherize(std({ name: 'garage', map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.55, roughness: 0.6 }), 'plain'); }), sign: mat('sign' + title, () => weatherize(std({ name: 'sign', map: bridgeArt(def, font), roughness: 0.55 }), 'plain')),
     tube: mat('tube', () => new THREE.MeshStandardMaterial({ name: 'tube', color: 0xffe2b0, emissive: 0xffe3bd, emissiveIntensity: 1.3 })), lit: mat('lit', () => new THREE.MeshStandardMaterial({ name: 'lit', color: 0xffe2b0, emissive: 0xffe0b0, emissiveIntensity: 1.3 })), led: mat('led', () => new THREE.MeshStandardMaterial({ name: 'led', color: 0xc4231f, emissive: 0xff3a24, emissiveIntensity: 0 })) };
-  TEAMS.forEach(t => { mats['t_' + t.id] = plain('t_' + t.id, { color: t.main, roughness: 0.5 }); });
+  TEAMS.slice(0, STOCK).forEach(t => { mats['t_' + t.id] = plain('t_' + t.id, { color: t.main, roughness: 0.5 }); });
   const M4 = new THREE.Matrix4(), putIn = store => (g, m, mt) => { g = g.index ? g.toNonIndexed() : g; if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); g.applyMatrix4(m); (store[mt] ||= []).push(g); }, put = putIn(parts), putNight = putIn(night);
   const B = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; }, cyl = (r0, r1, h, x, y, z, k = 8) => { const g = new THREE.CylinderGeometry(r0, r1, h, k); g.translate(x, y, z); return g; };
   let sd0 = false, har = null, oas = null, val = null; const people = new Crowd(root), poles = [], taken = [], lamps = [], bright = [], crowds = []; // taken: [x, z, radius] keeps trees off buildings; lamps and bright feed the night-time light map
@@ -170,10 +171,10 @@ export function buildWorld(scene, T, font) {
 
   // pit building: garages, glass deck, roof
   { const m = frame(L - 105, 25.5), len = 400; put(B(len, 14, 13, 0, -2, 7), m, 'white'); put(B(len, 2.6, 0.2, 0, 6.9, 0.35), m, 'win'); put(B(len + 6, 0.5, 18, 0, 9.3, 5), m, 'roof'); put(B(len, 0.12, 3, 0, 5.25, -0.9), m, 'steel'); putNight(B(len, 0.14, 0.3, 0, 9, -3.6), m, 'tube');
-    for (let q = 0; q < 40; q++) { const x = -len / 2 + 5 + q * 10, own = q >> 2, t = TEAMS[own]; { const g = new THREE.PlaneGeometry(7.6, 3.7); g.rotateY(Math.PI); g.translate(x, 1.87, 0.36); put(g, m, 'garage'); for (const e of [-3.95, 3.95]) put(B(0.5, 3.9, 0.5, x + e, 1.95, 0.2), m, 'white'); if (R() < 0.8) { const c = new THREE.PlaneGeometry(4.6, 1.75); c.rotateY(Math.PI); c.translate(x + R() * 2 - 1, 0.86, -0.5 - R()); const u = c.attributes.uv, o = R(); for (let j = 0; j < 4; j++) u.setX(j, u.getX(j) * 0.17 + o); put(c, m, 'crowd'); } } put(B(9.96, 1.05, 0.16, x, 4.3, 0.36), m, 'dark'); put(B(9.96, 0.1, 0.18, x, 3.82, 0.34), m, 't_' + t.id); { const g = new THREE.PlaneGeometry(9.6, 0.86); g.rotateY(Math.PI); g.translate(x, 4.36, 0.26); const u = g.attributes.uv; for (let j = 0; j < 4; j++) u.setY(j, (TEAMS.length - 1 - own + u.getY(j)) / TEAMS.length); put(g, m, 'names'); } if (q % 2) put(B(5.6, 0.12, 0.1, x, 3.5, 0.3), m, 'tube'); }
+    for (let q = 0; q < 40; q++) { const x = -len / 2 + 5 + q * 10, own = q >> 2, t = TEAMS[own]; { const g = new THREE.PlaneGeometry(7.6, 3.7); g.rotateY(Math.PI); g.translate(x, 1.87, 0.36); put(g, m, 'garage'); for (const e of [-3.95, 3.95]) put(B(0.5, 3.9, 0.5, x + e, 1.95, 0.2), m, 'white'); if (R() < 0.8) { const c = new THREE.PlaneGeometry(4.6, 1.75); c.rotateY(Math.PI); c.translate(x + R() * 2 - 1, 0.86, -0.5 - R()); const u = c.attributes.uv, o = R(); for (let j = 0; j < 4; j++) u.setX(j, u.getX(j) * 0.17 + o); put(c, m, 'crowd'); } } put(B(9.96, 1.05, 0.16, x, 4.3, 0.36), m, 'dark'); put(B(9.96, 0.1, 0.18, x, 3.82, 0.34), m, 't_' + t.id); { const g = new THREE.PlaneGeometry(9.6, 0.86); g.rotateY(Math.PI); g.translate(x, 4.36, 0.26); const u = g.attributes.uv; for (let j = 0; j < 4; j++) u.setY(j, (STOCK - 1 - own + u.getY(j)) / STOCK); put(g, m, 'names'); } if (q % 2) put(B(5.6, 0.12, 0.1, x, 3.5, 0.3), m, 'tube'); }
     for (let k = -3; k <= 3; k++) { taken.push([...spot(m, k * 62, 7), 42]); bright.push([...spot(m, k * 62, 0), 44, 0.95]); } }
   // team blocks along the pit boxes
-  TEAMS.forEach((t, k) => { const s = L + boxAt(k), m = frame(s, 20.6); put(B(6.2, 0.04, 2.4, 0, 0.05, 0), m, 't_' + t.id); const p = frame(s, 12.6); put(B(5.4, 0.9, 0.9, 0, 0.45, 0), p, 'dark'); put(B(5, 0.62, 0.08, 0, 1.42, -0.1), p, 'garage'); for (const e of [-2.6, 2.6]) put(B(0.1, 2.6, 0.1, e, 1.3, 0.5), p, 'steel'); put(B(5.8, 0.14, 2.2, 0, 2.62, 0.2), p, 't_' + t.id); put(B(5.8, 0.4, 0.06, 0, 2.44, -0.9), p, 't_' + t.id); });
+  TEAMS.slice(0, STOCK).forEach((t, k) => { const s = L + boxAt(k), m = frame(s, 20.6); put(B(6.2, 0.04, 2.4, 0, 0.05, 0), m, 't_' + t.id); const p = frame(s, 12.6); put(B(5.4, 0.9, 0.9, 0, 0.45, 0), p, 'dark'); put(B(5, 0.62, 0.08, 0, 1.42, -0.1), p, 'garage'); for (const e of [-2.6, 2.6]) put(B(0.1, 2.6, 0.1, e, 1.3, 0.5), p, 'steel'); put(B(5.8, 0.14, 2.2, 0, 2.62, 0.2), p, 't_' + t.id); put(B(5.8, 0.4, 0.06, 0, 2.44, -0.9), p, 't_' + t.id); });
 
   if (def.id === 'rivermere') rivermere(); else { openTrack(); ({ city, desert, alpine })[theme](); }
 
@@ -265,7 +266,9 @@ export function buildWorld(scene, T, font) {
   const lawn = theme === 'city' ? null : new Turf(T, map(S.ground === 'grass' ? 'grass' : 'sand', S.ground === 'grass' ? TX.grass : TX.sand), S.verge, theme === 'desert', i => { const bed = sd => { if (sd > 0 && inPit(i)) return [0, 0]; const w = wallAt(i, sd) - 0.04, g = sd < 0 ? T.gravelL : T.gravelR; return [T.kerb[i] ? 8.56 : 7.02, g[i] ? Math.min(w, lerp(w, 12, edge(g, i))) : w]; }; return [...bed(-1), ...bed(1)]; }); if (lawn) root.add(lawn.root);
   const lit = lampMap(T, lamps, bright, oasis ? 280 : 170); let ledOn = false, base = null, dusk = -1;
   const fine = lawn ? [lawn.root] : []; root.traverse(o => { if (['people', 'walkers', 'wire', 'cable', 'outdoors', 'tents', 'bulbs', 'jackdaws'].includes(o.material?.name)) fine.push(o); }); // too small to be seen in a mirror
-  return { root, fine, har, oas, val, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
+  // the player's own team moves into the last garages, or out again
+  const movesIn = t => { const own = t || TEAMS[STOCK - 1], key = t ? t.name + t.main : ''; if (key === guest) return; guest = key; const c = mats.names.map.image; nameRow(c.getContext('2d'), c.width, STOCK - 1, own, font); mats.names.map.needsUpdate = true; mats['t_' + TEAMS[STOCK - 1].id].color.set(own.main); };
+  return { movesIn, root, fine, har, oas, val, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
     lawn,
     lights(k) { starts.forEach((m, i) => { m.emissiveIntensity = i < k ? 5 : 0; }); },
     // thick air hides the mountains first
