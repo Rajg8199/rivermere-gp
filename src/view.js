@@ -5,7 +5,7 @@ import { buildWorld } from './world.js';
 import { Atmosphere, SUN, W } from './sky.js';
 import { Falling, Grab } from './weather.js';
 import { Finish } from './finish.js';
-import { carMaterials, CarView, GhostView, Wheels, FX, RX, WR } from './carmodel.js';
+import { carMaterials, sharpen, CarView, GhostView, Wheels, FX, RX, WR } from './carmodel.js';
 import { Particles, Skids } from './fx.js';
 import { Spray, Smoke, SprayPass, lift, soaked } from './spray.js';
 import { CameraRig } from './cameras.js';
@@ -15,7 +15,7 @@ import { Guide } from './guide.js';
 import { Debris } from './debris.js';
 import { Crew } from './crew.js';
 import { Mirrors } from './mirrors.js';
-import { TEAMS, clamp, lerp, smooth } from './spec.js';
+import { TEAMS, GRIDS, clamp, lerp, smooth } from './spec.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // steady lights for anyone who asked for less motion
 const GRADE = { day: { con: 1.1, sat: 1.12, dark: [0.96, 1, 1.05], light: [1.02, 1, 0.97] }, sunset: { con: 1.14, sat: 1.14, dark: [0.9, 0.99, 1.12], light: [1.05, 1, 0.93] }, night: { con: 1.08, sat: 1.08, dark: [0.94, 0.99, 1.1], light: [1.01, 1, 0.98] } };
 // how finely the scene is drawn, in points per point of the window: where each level begins, how far it may go, and the least number of lines
@@ -28,7 +28,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.0; // the finishing pass develops the picture
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000);
     this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
-    carMaterials(font); this.wheels = new Wheels(this.scene, 8); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); this.debris = new Debris(this.scene); this.crew = new Crew(this.scene, this.wheels); this.mirrors = new Mirrors(); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
+    carMaterials(font); this.wheels = new Wheels(this.scene, Math.max(...GRIDS)); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); this.debris = new Debris(this.scene); this.crew = new Crew(this.scene, this.wheels); this.mirrors = new Mirrors(); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
     this.views = []; const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); this.time = 0; this.setTrack(T);
     // bright light needs more than eight bits a colour. Eleven are enough, and cost half the work of sixteen when the edges are smoothed; older machines that cannot do it get sixteen
     const gl = r.getContext(), lean = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || [])].includes(4), rt = new THREE.WebGLRenderTarget(4, 4, { ...(lean ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.renderTarget1.samples = 0; this.comp.renderTarget1.depthBuffer = false;
@@ -52,7 +52,7 @@ export class View {
   // smoke and dust are drawn as real clouds in the dry; in the wet the spray has that job
   get smoky() { return this.q !== 'low' && !this.showery; }
   get showery() { return !!this.look && (this.look[1] === 'rain' || this.look[1] === 'mixed'); }
-  setCars(cars) { this.views.forEach(v => this.scene.remove(v.root)); this.views = cars.map(c => { const v = new CarView(c.team, c.di === 1); this.scene.add(v.root); if (c.isPlayer) { v.wheel.add(this.dashM); this.own?.mount(v); } return v; }); this.skids.clear(); this.spray.clear(); this.smoke.clear(); this.debris.clear(); this.crew.clear(); this.rig.snap = true; }
+  setCars(cars) { this.views.forEach(v => this.scene.remove(v.root)); for (const q of this.mist.lights) q.w = 0; sharpen(cars.find(c => c.isPlayer).team); this.views = cars.map(c => { const v = new CarView(c.team, c.di === 1); this.scene.add(v.root); if (c.isPlayer) { v.wheel.add(this.dashM); this.own?.mount(v); } return v; }); this.skids.clear(); this.spray.clear(); this.smoke.clear(); this.debris.clear(); this.crew.clear(); this.rig.snap = true; }
   // a: how far between the last two physics steps we are drawing
   sync(cars, a, dt, me, race) {
     this.time += dt; this.spray.step(dt); this.smoke.step(dt); const T = this.T; this.wheels.begin();
@@ -80,7 +80,7 @@ export class View {
     g.fillStyle = '#f4f2ec'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 84px ${this.font}`; g.fillText(c.gear + 1, 128, 78); g.font = `700 34px ${this.font}`; g.fillText(Math.round(Math.abs(c.v) * 3.6), 46, 62); g.fillText(Math.round(c.battery * 100), 212, 62); g.font = `600 17px ${this.font}`; g.fillStyle = '#9aa3a8'; g.fillText('km/h', 46, 92); g.fillText('battery', 212, 92); this.dashT.needsUpdate = true;
   }
   emit(c, v, x, z, h, dt) {
-    const ch = Math.cos(h), sh = Math.sin(h), y = v.root.position.y, P = this.parts, snowy = this.sky.snow > this.sky.wet; this.spray.emit(v.trail ||= {}, c, x, y, z, h, dt, snowy ? 0 : this.sky.wet); const near = this.cam.position.distanceToSquared(v.root.position) < 22000; if (!near) return;
+    const ch = Math.cos(h), sh = Math.sin(h), y = v.root.position.y, P = this.parts, snowy = this.sky.snow > this.sky.wet; const away = this.cam.position.distanceTo(v.root.position); this.spray.emit(v.trail ||= {}, c, x, y, z, h, dt, snowy ? 0 : this.sky.wet, away); if (away > 148) return;
     const at = (lx, lz) => [x + ch * lx - sh * lz, z + sh * lx + ch * lz], rub = Math.max(c.slide || 0, (c.spin || 0) * 1.6, (c.lock || 0) * 0.9), wx = ch * c.v, wz = sh * c.v;
     for (const s of [1, -1]) {
       const [ax, az] = at(RX, s * 0.77), [fx, fz] = at(FX, s * 0.8);
@@ -120,7 +120,7 @@ export class View {
   // how thick to draw the mist. Trackside cameras show all of it, but never so much that the car they are following disappears for good
   veil(dt, h, cut, cam, p, high, i) { const tv = this.rig.tv, show = tv || this.rig.back; cut ||= show !== this.shown; this.shown = show; const o = { own: show ? 1 : 0, gain: show ? 1.2 : this.clear, birth: show ? 0.05 : 0.2, fade: show ? 0.5 : 1, high, tv }, n = tv || this.q === 'low' ? 3 : 2; if (this.mist.N !== n) { this.mist.N = n; this.mist.setSize(this.mist.w, this.mist.h); } if (tv) { const m = this.spray.between(cam.position, { x: p.x, y: p.y + 0.7, z: p.z }, o), g = Math.min(1.2, 0.9 / Math.max(m, 0.1)); this.thin = lerp(this.thin ?? g, g, cut ? 1 : 1 - Math.exp(-dt * 4)); o.gain = this.thin; } this.mist.gauge(dt, h, cut, o); const S = this.mist.seen; this.wash.flow = show ? 0 : soaked(S) * this.views[i].speed; this.wash.side = S[1]; }
   // a replay clip opens with the spray already in the air, as the cars left it in the seconds before
-  preroll(race, tape, from) { this.spray.clear(); if (!this.showery) return; for (let t = Math.max(tape.t[0], from - 2.8); t < from; t += 0.05) { tape.show(t); this.spray.step(0.05); race.cars.forEach((c, i) => { if (!c.gone) this.spray.emit(this.views[i].trail ||= {}, c, c.x, this.T.lerpAt(this.T.y, c.s) + 0.012, c.z, c.h, 0.05, race.sky.wet); }); } }
+  preroll(race, tape, from, star) { this.spray.clear(); if (!this.showery) return; for (let t = Math.max(tape.t[0], from - 2.8); t < from; t += 0.05) { tape.show(t); this.spray.step(0.05); race.cars.forEach((c, i) => { if (!c.gone) this.spray.emit(this.views[i].trail ||= {}, c, c.x, this.T.lerpAt(this.T.y, c.s) + 0.012, c.z, c.h, 0.05, race.sky.wet, Math.hypot(c.x - star.x, c.z - star.z)); }); } }
   // rain and changing weather: clouds, light, lamps and colour all follow the storm
   storm(cam) { if (!this.atm.stormy) return; this.atm.weather(this.front, cam.position, this.time); this.atm.light(0, this.glow || 0); const k = this.atm.dark; this.world.gloom(k); this.finish.uniforms.sat.value = lerp(GRADE[this.look[0]].sat, 0.98, k); }
   // the scene always goes into the second target, the one that keeps depth, whatever passes are switched on

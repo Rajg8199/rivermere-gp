@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { clamp, rng, smooth } from './spec.js';
+import { GRIDS, clamp, rng, smooth } from './spec.js';
 import { lift } from './sight.js';
 import { SUN, W, FRONT } from './sky.js';
 import { LAMP } from './bodywork.js';
@@ -8,8 +8,8 @@ import { LAMP } from './bodywork.js';
 // A cloud is a ball of mist, not a flat picture: every pixel works out how much mist lies between the eye and whatever is behind it. Cars and road sink into it
 // without hard edges, and the camera can drive straight through. The clouds are added up at half size, in any order, and laid over the finished scene in one go.
 const WIND = [1.1, 0.6], WRAP = 380 * Math.PI; // the clock starts over every 20 minutes, after a whole number of gusts
-export const DRAG = 1.9, STOP = 4.2, CAP = 1600, SIZE = 16; // how quickly the air stops a cloud: along the road, then upwards and to the sides
-const THICK = 3.6;
+export const DRAG = 1.9, STOP = 4.2, CAP = 2400, SIZE = 16; // how quickly the air stops a cloud: along the road, then upwards and to the sides
+const THICK = 3.6, LAMPS = Math.max(...GRIDS); // one red light for every car
 export { lift };
 // where the water comes from: along the car, to the side, height, forward share of the car's speed, upward speed, first size, growth, share of the water, spread to the sides
 const FROM = { left: [-1.75, -0.78, 0.3, 0.42, 7.5, 0.3, 1.8, 1, 7.5], right: [-1.75, 0.78, 0.3, 0.42, 7.5, 0.3, 1.8, 1, 7.5], tail: [-2.3, 0, 0.5, 0.38, 17, 0.42, 2.1, 1.3, 9.5], front: [1.5, 0.95, 0.25, 0.5, 3, 0.2, 1, 0.4, 6] }, TURN = ['left', 'tail', 'right', 'front', 'tail', 'left', 'right']; // an odd number of turns, so every other cloud is still a fair mix
@@ -24,10 +24,11 @@ export class Spray {
   get live() { return this.until > this.now; }
   clear() { for (let i = 0; i < CAP; i++) this.data[i * SIZE + 3] = -1e4; this.until = -1; this.fresh = CAP; }
   step(dt) { this.now += dt; if (this.now > WRAP) { this.now -= WRAP; this.until -= WRAP; for (let i = 0; i < CAP; i++) this.data[i * SIZE + 3] -= WRAP; this.fresh = CAP; } }
-  // one car for one frame. at: remembers where it was, so the clouds are spaced evenly along its path however long the frame took
-  emit(at, c, x, y, z, h, dt, wet) {
-    const p = lift(c.v, wet, c.surf), far = Math.hypot(x - at.x, z - at.z), ok = dt > 0 && far > c.v * dt * 0.2 && far < 4 + c.v * dt * 3; // not when it was put somewhere else, or stands still in a frozen scene
-    if (ok && p > 0.012) { const rate = clamp(c.v * 0.82, 14, 54), a = at.n || 0, b = at.n = a + rate * dt; for (let k = Math.floor(a) + 1; k <= b; k++) { const f = (k - a) / (b - a); this.add(TURN[k % 7], k, c, at.x + (x - at.x) * f, at.y + (y - at.y) * f, at.z + (z - at.z) * f, h, this.now - dt * (1 - f), p, c.v / rate); } if (at.n > 8008) at.n -= 8008; } at.x = x; at.y = y; at.z = z;
+  // one car for one frame. at: remembers where it was, so the clouds are spaced evenly along its path however long the frame took. away: metres to the eye.
+  // Beyond 130 m half as many clouds carry the same water, and beyond 480 m there are none: they would be gone before anybody got there
+  emit(at, c, x, y, z, h, dt, wet, away = 0) {
+    const p = away > 480 ? 0 : lift(c.v, wet, c.surf), far = Math.hypot(x - at.x, z - at.z), ok = dt > 0 && far > c.v * dt * 0.2 && far < 4 + c.v * dt * 3; // not when it was put somewhere else, or stands still in a frozen scene
+    if (ok && p > 0.012) { const rate = clamp(c.v * 0.82, 14, 54) * (away > 130 ? 0.5 : 1), a = at.n || 0, b = at.n = a + rate * dt; for (let k = Math.floor(a) + 1; k <= b; k++) { const f = (k - a) / (b - a); this.add(TURN[k % 7], k, c, at.x + (x - at.x) * f, at.y + (y - at.y) * f, at.z + (z - at.z) * f, h, this.now - dt * (1 - f), p, c.v / rate); } if (at.n > 8008) at.n -= 8008; } at.x = x; at.y = y; at.z = z;
   }
   // gap: metres of road each cloud has to cover, so the mist is as thick at any rate
   add(kind, k, c, x, y, z, h, born, p, gap) {
@@ -104,9 +105,9 @@ export class SprayPass extends Pass {
       fragmentShader: `uniform sampler2D tDepth; uniform int uN; uniform vec4 uRay,uBank,uEye; uniform vec3 uWide,uSide,uUp,uSunV; uniform float uNight; flat varying float vS; ${DIST}
         void main(){ ${EYE} vec2 a=vec2(dot(rd,uSide),dot(rd,uUp)); float end=min(D,${NEAR[1].toFixed(1)}), m=0., b=0., L=0.; for(int i=0;i<7;i++){ float t=(float(i)+.5)/7.*end; vec2 p=(a*t-uBank.yz)/uWide.xy; float q=exp(-.5*dot(p,p))*(1.-smoothstep(${NEAR.map(v => v.toFixed(1)).join()},t)); m+=q; b+=q*exp(-t/28.); L+=q*exp(-t/28.)*${LIT('uEye.w+a.y*t')}; } vec3 k=vec3(m,b,L)*uBank.x*end/7.; gl_FragColor=vec4(k,k.y*vS*${SUNNY}); }` })); bank.frustumCulled = false; if (!smoky) this.scene.add(bank);
     // the red light on the back of each car: mist hides the lamp itself but spreads its light into a glow
-    this.lights = Array.from({ length: 8 }, () => new THREE.Vector4()); const lg = new THREE.InstancedBufferGeometry(); lg.setAttribute('position', spray.geo.attributes.position); lg.setIndex(spray.geo.index); lg.setAttribute('id', new THREE.InstancedBufferAttribute(new Float32Array(8).map((_, i) => i), 1)); lg.instanceCount = 8;
+    this.lights = Array.from({ length: LAMPS }, () => new THREE.Vector4()); const lg = new THREE.InstancedBufferGeometry(); lg.setAttribute('position', spray.geo.attributes.position); lg.setIndex(spray.geo.index); lg.setAttribute('id', new THREE.InstancedBufferAttribute(new Float32Array(LAMPS).map((_, i) => i), 1)); lg.instanceCount = LAMPS;
     this.glow = new THREE.Scene(); const gm = new THREE.Mesh(lg, new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, uniforms: { tDepth: U.tDepth, tMist: { value: this.rt.texture }, uClip: U.uClip, uN: U.uN, uLights: { value: this.lights } },
-      vertexShader: `attribute float id; uniform vec4 uLights[8]; uniform sampler2D tDepth,tMist; uniform int uN; varying vec2 q; varying float a; ${DIST}
+      vertexShader: `attribute float id; uniform vec4 uLights[${LAMPS}]; uniform sampler2D tDepth,tMist; uniform int uN; varying vec2 q; varying float a; ${DIST}
         void main(){ gl_Position=vec4(2.,2.,2.,1.); q=position.xy; vec4 L=uLights[int(id)]; if(L.w<=.01) return; vec4 c=viewMatrix*vec4(L.xyz,1.), P=projectionMatrix*c; if(-c.z<.6||abs(P.x)>P.w*1.1||abs(P.y)>P.w*1.1) return;
           ivec2 F=textureSize(tDepth,0), H=textureSize(tMist,0); vec2 u=P.xy/P.w*.5+.5; float seen=0., m=0.; for(int i=0;i<5;i++){ ivec2 o=i==0?ivec2(0):ivec2(i<3?i*2-3:0,i<3?0:i*2-7); seen+=step(-c.z-.5,dist(texelFetch(tDepth,clamp(ivec2(u*vec2(F))+o*2,ivec2(0),F-1),0).r))*.2; m+=texelFetch(tMist,clamp(ivec2(u*vec2(H))+o,ivec2(0),H-1),0).x*.2; }
           a=L.w*seen*(1.-exp(-m*1.6))*exp(-m*.16); if(a<=.004) return; float r=max(.34+.2*min(m,4.),-c.z*.008); gl_Position=projectionMatrix*(c+vec4(position.xy*r*2.4,0.,0.)); gl_Position.z=0.; }`,

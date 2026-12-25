@@ -22,6 +22,12 @@ const STYLE = {
   halden: { pod: -0.03, slope: 0.35, gulp: 0.5, fin: 0.72, airbox: 0.5, nose: 0.6, ears: 0, cap: 1 },
   norrvik: { pod: 0.02, slope: 0.8, gulp: -0.2, fin: 1.1, airbox: 0.2, nose: 0.3, ears: 1, cap: 2 },
   corvane: { pod: -0.05, slope: -0.3, gulp: 0.9, fin: 0.5, airbox: 1, nose: 1, ears: 0, cap: 3 },
+  aldane: { pod: 0.01, slope: 0.5, gulp: 0.2, fin: 0.85, airbox: 0.35, nose: 0.15, ears: 1, cap: 0 },
+  tavora: { pod: -0.02, slope: 0.1, gulp: 0.7, fin: 0.6, airbox: 0.7, nose: 0.8, ears: 0, cap: 1 },
+  ostrel: { pod: 0.015, slope: 0.65, gulp: 0, fin: 1.05, airbox: 0.1, nose: 0.45, ears: 1, cap: 2 },
+  bellmar: { pod: -0.01, slope: -0.1, gulp: 0.35, fin: 0.9, airbox: 0.6, nose: 0.2, ears: 0, cap: 3 },
+  kestane: { pod: -0.04, slope: 0.25, gulp: 0.6, fin: 0.7, airbox: 0.25, nose: 0.9, ears: 1, cap: 1 },
+  quillan: { pod: 0, slope: 0.55, gulp: -0.1, fin: 1, airbox: 0.8, nose: 0.55, ears: 0, cap: 0 },
 };
 
 // q: how finely the shape is drawn, from 1 for a close-up to 0.2 for a car far away

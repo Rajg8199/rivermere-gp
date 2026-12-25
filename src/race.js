@@ -1,4 +1,4 @@
-import { CAR, TEAMS, EVEN, TYRES, levelOf, skillAt, clamp, lerp, rng } from './spec.js';
+import { CAR, TEAMS, EVEN, TYRES, levelOf, skillAt, fieldOf, clamp, lerp, rng } from './spec.js';
 import { HALF, PIT } from './track.js';
 import { stepPhysics, gearbox, gripOf, maxSteer, suspend, downforce, heatTyre, corners } from './physics.js';
 import { tuneOf } from './setup.js';
@@ -7,7 +7,7 @@ import { stepRail, place } from './ai.js';
 import { stepLoose, lose, planFailures } from './trouble.js';
 import { Forecast } from './forecast.js';
 import { Sight } from './sight.js';
-import { LONG, STEP, ghostAt } from './modes.js';
+import { LONG, STEP, ghostAt, dropEvery } from './modes.js';
 
 const PO = {}, HB = 25; // metres between timing marks
 export class Race {
@@ -16,7 +16,7 @@ export class Race {
     Object.assign(this, { track, manual: !!o.manual, mode: o.mode, laps: o.laps || 3, level: levelOf(o.level), help: o.help ?? 0, tc: o.tc ?? (o.help === undefined || o.help > 0), t: 0, raceT: 0, events: [], rule: o.rule || null, wait: !!o.wait, outs: 0, trouble: o.mode === 'race' && o.trouble !== false }); if (this.rule === 'knockout') { this.laps = 99; this.knock = LONG.first; } if (o.mode === 'drift') this.left = LONG.drift;
     const seed = o.seed ?? (Math.random() * 1e9) | 0; this.rnd = rng(seed);
     this.sky = o.forecast || new Forecast(o.sky || 'dry', seed); const L = track.length, all = [];
-    TEAMS.forEach((tm, ti) => tm.drivers.forEach((d, di) => all.push({ team: ti, name: d[0], code: d[1], di })));
+    const field = fieldOf(o.grid ? o.grid.length : o.cars ?? 8, o.team); (o.grid ? TEAMS.map((_, i) => i) : field).forEach(ti => TEAMS[ti].drivers.forEach((d, di) => all.push({ team: ti, name: d[0], code: d[1], di })));
     const me = all.find(c => c.team === o.team && c.di === 0); me.name = 'You'; me.code = 'YOU'; me.isPlayer = true;
     let list = o.grid ? o.grid.map(code => all.find(c => c.code === code)) : all;
     if (['show', 'trial', 'drift'].includes(o.mode) || (o.mode === 'qualify' && !o.traffic)) list = [me]; else if (o.mode === 'qualify') list = [me, ...all.filter(c => c !== me)];
@@ -31,14 +31,14 @@ export class Race {
         tyre: { c: c.isPlayer ? o.tyre : comps[Math.floor(this.rnd() * 3)], wear: 0 }, nextTyre: 'medium', total: 0, lapT: 0, laps: [], best: null, hist: [], done: false, rail: !c.isPlayer, start: i,
       });
     });
-    this.me = this.cars.find(c => c.isPlayer); if (o.setup && !['trial', 'drift'].includes(o.mode)) this.me.tune = tuneOf(o.setup); /* time trials and drift challenges are driven in equal cars */ this.me.nextTyre = this.sky.wetTyres ? 'wet' : o.tyre === 'medium' ? 'hard' : 'medium';
+    this.every = dropEvery(this.cars.length); this.me = this.cars.find(c => c.isPlayer); if (o.setup && !['trial', 'drift'].includes(o.mode)) this.me.tune = tuneOf(o.setup); /* time trials and drift challenges are driven in equal cars */ this.me.nextTyre = this.sky.wetTyres ? 'wet' : o.tyre === 'medium' ? 'hard' : 'medium';
     if (o.mode === 'race') {
       this.phase = 'grid'; this.lights = 0; this.lightT = -1.6; this.hold = 0.5 + this.rnd() * 1.6;
       this.cars.forEach((c, i) => { c.total = -12 - i * 9; c.s = L + c.total; c.d = i % 2 ? 2.6 : -2.6; place(c, track, 0, true); c.canDrive = false; });
     } else {
       this.phase = 'run'; const c = this.me; c.total = o.mode === 'show' ? 0 : -330; c.s = (L + c.total) % L; c.d = track.lerpAt(track.line, c.s); c.v = o.mode === 'show' ? 0 : 50; place(c, track, 0, true);
       // qualifying traffic: the rivals are out on their own laps, spread around the circuit
-      this.board = o.board; this.cars.filter(q => q !== c).forEach((q, i) => { q.total = L * (i + 0.6) / 7.4 - 330; q.s = (q.total % L + L) % L; q.d = track.lerpAt(track.line, q.s); q.v = Math.min(60, track.lerpAt(track.V, q.s) * 0.8); q.skill = 0.8; q.tyre.c = this.sky.wetTyres ? 'wet' : 'soft'; place(q, track, 0, true); });
+      this.board = o.board; this.cars.filter(q => q !== c).forEach((q, i) => { q.total = L * (i + 0.6) / (this.cars.length - 0.6) - 330; q.s = (q.total % L + L) % L; q.d = track.lerpAt(track.line, q.s); q.v = Math.min(60, track.lerpAt(track.V, q.s) * 0.8); q.skill = 0.8; q.tyre.c = this.sky.wetTyres ? 'wet' : 'soft'; place(q, track, 0, true); });
     }
     this.cars.forEach(c => { c.lastS = c.s; c.gear = c.v > 40 ? 3 : 0; });
     this.sight = o.mode === 'race' && o.sight !== false && ['rain', 'mixed'].includes(this.sky.kind) ? new Sight(track, this.cars.length) : null; // only rain makes spray that rivals have to look through
@@ -58,7 +58,7 @@ export class Race {
 
   step(dt, inp) {
     const T = this.track, L = T.length; this.t += dt; if (this.phase !== 'grid') this.forecast(dt); const running = !this.over && this.phase !== 'grid';
-    if (running && this.rule && (this.knock -= dt) <= 0) { this.knock += LONG.every; this.drop(); }
+    if (running && this.rule && (this.knock -= dt) <= 0) { this.knock += this.every; this.drop(); }
     if (running && this.left > 0) { this.left -= dt; if (this.left <= 0) { this.left = 0; this.late = 0; } } else if (running && this.left === 0) { this.late += dt; if (!this.me.drift?.on || this.late > 6) { this.me.done = true; this.release(this.me); this.over = true; this.say('finish'); } } // a slide that is still going may be finished
     if (this.phase === 'grid') {
       if (!this.wait) this.lightT += dt; const n = clamp(Math.floor(this.lightT) + 1, 0, 5);

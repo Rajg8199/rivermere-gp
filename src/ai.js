@@ -140,7 +140,7 @@ export function stepRail(c, dt, race) {
   const wl = T.wl[i] - 1.2, wr = c.pit ? 24 : T.wr[i] - 1.2; c.d = clamp(c.d, -wl, wr);
   c.vs = c.v; c.s = ((s + c.v * dt / (1 - c.d * T.k[i])) % L + L) % L;
   place(c, T, dt, false);
-  c.tyreWork = clamp(lat / cap, 0, 1) * clamp(v / 40, 0, 1.4); { const q = c.err, k = q?.kind, wild = k === 'wide' || k === 'off'; c.slide = wild || q?.over ? 0.5 : 0; c.lock = (wild && q.n < 0.45) || (k === 'late' && c.brake && (q.lock = (q.lock || 0) + dt) < 0.9) ? 0.8 : 0; } c.spin = v < 25 && c.throttle ? 0.15 : 0;
+  c.tyreWork = clamp(lat / cap, 0, 1) * clamp(v / 40, 0, 1.4); { const q = c.err, k = q?.kind, wild = k === 'wide' || k === 'off'; c.slide = wild || q?.over ? 0.5 : 0; c.lock = (wild && q.n < 0.45) || (k === 'late' && c.brake && (q.lock = (q.lock || 0) + dt) < 0.9) ? 0.8 : 0; } c.spin = v < 25 && c.throttle && race.phase !== 'grid' ? 0.15 : 0; // no smoke and no turning wheels before the lights go out
 }
 
 const P = {}, NEAR = []; // NEAR: gap, place across the road and speed of every car around the one being driven

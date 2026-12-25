@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSun } from './sun.js';
 import { W } from './sky.js';
-import { CarView, Wheels, compoundColour } from './carmodel.js';
+import { CarView, Wheels, compoundColour, sharpen } from './carmodel.js';
 import { texture } from './tex.js';
 import { slashes } from './scenery.js';
 import { NUM } from './livery.js';
@@ -62,7 +62,7 @@ export class Garage {
   }
   // puts a car on the platform
   set(team, tyre, own) {
-    this.tyre = tyre; if (this.team !== team || !this.car) { this.team = team; if (this.car) this.scene.remove(this.car.root); this.car = new CarView(team, false, true); this.car.lod(0); this.scene.add(this.car.root); this.car.spin = 0.55; this.car.lampMat.emissiveIntensity = 2.4; this.dress(team); } if (own ? own.body.parent !== this.car.body : this.car.custom) { if (own) own.mount(this.car); else { const t = this.team; this.team = -1; this.car.custom = null; return this.set(t, tyre, null); } } if (own) own.show(this.car, true); this.car.root.updateMatrixWorld(true); this.stale = true;
+    this.tyre = tyre; if (this.team !== team || !this.car) { this.team = team; sharpen(team); if (this.car) this.scene.remove(this.car.root); this.car = new CarView(team, false, true); this.car.lod(0); this.scene.add(this.car.root); this.car.spin = 0.55; this.car.lampMat.emissiveIntensity = 2.4; this.dress(team); } if (own ? own.body.parent !== this.car.body : this.car.custom) { if (own) own.mount(this.car); else { const t = this.team; this.team = -1; this.car.custom = null; return this.set(t, tyre, null); } } if (own) own.show(this.car, true); this.car.root.updateMatrixWorld(true); this.stale = true;
   }
   dress(team) { const t = TEAMS[team], F = this.font, n = String(NUM[t.id]), hold = this.art ||= {}; const big = hold['n' + team] ||= texture(1024, 640, (g, w, h) => { g.fillStyle = '#2a2d32'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (const x of [w * 0.33, w * 0.7]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } slashes(g, w * 0.3, h * 0.74, h * 0.15, 6, '#0e0f12', 0.34, 0.3); g.font = `italic 900 400px ${F}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#0c0d10'; g.fillText(n, w * 0.52, h * 0.42); }), scr = hold['s' + team] ||= texture(960, 608, (g, w, h) => { g.fillStyle = '#0a0b0d'; g.fillRect(0, 0, w, h); slashes(g, -40, 0, h, 2, t.main, 0.2, 0.12); g.fillStyle = '#f4f3ef'; g.font = `italic 850 118px ${F}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.name.toUpperCase(), w * 0.56, h * 0.48, w * 0.66); g.fillStyle = t.main; g.fillRect(w * 0.27, h * 0.64, w * 0.58, 10); }); for (const q of this.signs) { q.material.map = q.userData.num ? big : scr; q.material.needsUpdate = true; } }
   // ---- filming
