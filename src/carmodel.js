@@ -26,7 +26,7 @@ const CARF = q => { q.fragmentShader = q.fragmentShader.replace('#include <commo
   cPaint*=mix(1.,cOver>.5?1.75-2.2*cF.y*cF.y:.7-1.4*cF.x*cF.x,cFade); diffuseColor.rgb=cPaint;`).replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vFin.x,mix(vFin.x,cOver>.5?.34:.5,cFade),cWeave);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(vFin.y,.35,cWeave*cDrawn);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   if(cFade>.01){ vec3 a=cTop||cSide?vAx:vAz, b=cTop?vAz:vAy; normal=normalize(normal+(cOver>.5?b*cF.y:a*cF.x)*.62*cFade); } else if(cSpark>.01){ vec3 p=vPo*700.; normal=normalize(normal+(vec3(cH(p),cH(p+91.),cH(p+37.))-.5)*.16*cSpark); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat*=vFin.z;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { float ao=vColor.a, nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.), so=clamp(pow(nv+ao,exp2(-16.*material.roughness-1.))-1.+ao,0.,1.); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=so; reflectedLight.directDiffuse*=mix(.5,1.,ao); reflectedLight.directSpecular*=mix(.35,1.,ao); clearcoatSpecularIndirect*=clamp(pow(nv+ao,.32)-1.+ao,0.,1.); clearcoatSpecularDirect*=mix(.3,1.,ao); }`); };
-const lacquer = map => { const m = new THREE.MeshPhysicalMaterial({ name: 'car', map, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15, onBeforeCompile: q => { CARV(q); CARF(q); } }); return weatherize(m, 'car'); };
+export const lacquer = map => { const m = new THREE.MeshPhysicalMaterial({ name: 'car', map, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15, onBeforeCompile: q => { CARV(q); CARF(q); } }); return weatherize(m, 'car'); };
 // rubber: print on the sides in the colour of the compound, grain or grooves on the tread
 const rubberMat = font => { const m = new THREE.MeshStandardMaterial({ name: 'rubber', color: 0xffffff, roughness: 0.86, envMapIntensity: 0.9 }), U = { tSide: { value: tyreSheet(font) }, tTread: { value: treadSheet() } }; U.tSide.value.anisotropy = 16; m.onBeforeCompile = q => { Object.assign(q.uniforms, U);
   q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 print; attribute vec3 look; varying vec3 vPrint,vLook,vPo; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPrint=print; vLook=look; vPo=position; vT=uv;');
@@ -72,6 +72,8 @@ export function carMaterials(font) {
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
   return shared;
 }
+// the soft shadow under a car, stretched to fit another one
+export const shadowUnder = (x, z) => { const m = new THREE.Mesh(shared.blobG, shared.blob); m.scale.set(x, 1, z); m.renderOrder = 2; return m; };
 export const helmetOf = team => [new THREE.SphereGeometry(0.145, 28, 20).scale(1.14, 1, 0.96).rotateY(0.4), helmetSkin(team)];
 // The ghost of a saved lap: the shape of the car in light, brightest where the surface turns away
 export class GhostView {

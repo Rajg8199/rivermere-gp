@@ -15,7 +15,7 @@ const ARROW = { up: 'M12 20V5m-6 6 6-6 6 6', down: 'M12 4v15m-6-6 6 6 6-6', left
 }, REVS = 14, SHIFT = [7400, 11500];
 export class UI {
   constructor(T, font) {
-    this.font = font; this.cache = new Map(); this.q = []; this.els = new Map(); this.cols = Object.fromEntries(['paper', 'ink', 'signal', 'ember', 'mute', 'pb', 'boost', 'cool', 'lamp'].map(k => [k, css('--' + k)]));
+    this.font = font; this.cache = new Map(); this.q = []; this.els = new Map(); this.cols = Object.fromEntries(['paper', 'ink', 'signal', 'ember', 'mute', 'pb', 'boost', 'cool', 'lamp', 'amber'].map(k => [k, css('--' + k)]));
     $('revs').replaceChildren(...Array.from({ length: REVS }, () => document.createElement('li'))); this.revs = [...$('revs').children]; this.secs = [...$('secs').children]; this.wheels = [0, 1, 2, 3].map(i => [...$('wh' + i).children, $('wr' + i)]); this.setTrack(T);
   }
   setTrack(T) {
@@ -68,6 +68,7 @@ export class UI {
     const d = c.drift; if (d?.on && d.pts > 60) { this.hide('drift', false); this.set('dPts', num(d.pts)); this.set('dAng', `${Math.round(d.ang)}° drift`); } else this.hide('drift', true);
     this.slow = (this.slow || 0) + dt; if (this.slow > 0.15) { this.slow = 0; this.often(r, c, g, best); }
     const m = this.mctx, cv = this.el('map'); m.clearRect(0, 0, cv.width, cv.height); m.drawImage(this.base, 0, 0); for (const q of r.cars) if (q !== c && !q.gone) { const [x, y] = this.at(q.x, q.z); m.beginPath(); m.arc(x, y, r.cars.length > 12 ? 7 : 8, 0, 7); m.fillStyle = TEAMS[q.team].ui; m.fill(); m.lineWidth = 3; m.strokeStyle = this.cols.ink; m.stroke(); }
+    { const q = r.safety?.car; if (q?.shown) { const [x, y] = this.at(q.x, q.z); m.beginPath(); m.arc(x, y, 9, 0, 7); m.fillStyle = this.cols.amber; m.fill(); m.lineWidth = 4; m.strokeStyle = this.cols.paper; m.stroke(); } }
     { const [x, y] = this.at(c.x, c.z); m.save(); m.translate(x, y); m.rotate(c.h || 0); m.beginPath(); m.moveTo(17, 0); m.lineTo(-12, 12); m.lineTo(-6, 0); m.lineTo(-12, -12); m.closePath(); m.fillStyle = this.cols.signal; m.strokeStyle = this.cols.paper; m.lineWidth = 3; m.lineJoin = 'round'; m.fill(); m.stroke(); m.restore(); }
   }
   often(r, c, g, best) { // things that only need refreshing a few times a second

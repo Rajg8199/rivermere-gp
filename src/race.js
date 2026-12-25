@@ -7,6 +7,7 @@ import { stepRail, place } from './ai.js';
 import { stepLoose, lose, planFailures } from './trouble.js';
 import { Forecast } from './forecast.js';
 import { Sight } from './sight.js';
+import { Safety } from './safety.js';
 import { LONG, STEP, ghostAt, dropEvery } from './modes.js';
 
 const PO = {}, HB = 25; // metres between timing marks
@@ -42,7 +43,7 @@ export class Race {
     }
     this.cars.forEach(c => { c.lastS = c.s; c.gear = c.v > 40 ? 3 : 0; });
     this.sight = o.mode === 'race' && o.sight !== false && ['rain', 'mixed'].includes(this.sky.kind) ? new Sight(track, this.cars.length) : null; // only rain makes spray that rivals have to look through
-    if (this.trouble) planFailures(this); this.fast = null; this.order = [...this.cars]; if (o.ghost) this.chase(o.ghost);
+    this.safety = o.safety && o.mode === 'race' && !this.rule ? new Safety(this, seed) : null; if (this.trouble) planFailures(this); this.fast = null; this.order = [...this.cars]; if (o.ghost) this.chase(o.ghost);
   }
   say(type, data = {}) { this.events.push({ type, ...data }); }
   lapOf(c) { return Math.floor(c.total / this.track.length); }
@@ -53,7 +54,7 @@ export class Race {
   drop() { const live = this.order.filter(c => !c.out), c = live.at(-1); if (live.length < 2) return; c.out = true; c.outT = this.raceT; c.outFor = 0; c.done = true; c.wantPit = false; if (c.isPlayer) this.release(c); this.say('out', { car: c, left: live.length - 1 }); this.lastOne(); }
   lastOne() { const live = this.cars.filter(c => !c.out); if (!this.rule || live.length !== 1 || live[0].done) return; const w = live[0]; w.done = true; w.finishT = this.raceT; if (w.isPlayer) this.release(w); }
   // a broken or wrecked rival is out of the race. The player's car never retires.
-  retire(c, why) { if (c.out || c.done || c.isPlayer) return; this.outs++; c.retired = why; c.out = c.done = true; c.outT = this.raceT; c.outLap = Math.max(1, this.lapOf(c) + 1); c.outFor = 0; c.wantPit = false; c.err = null; this.say('retire', { car: c, why }); this.lastOne(); }
+  retire(c, why) { if (c.out || c.done || c.isPlayer) return; this.outs++; c.retired = why; c.out = c.done = true; c.outT = this.raceT; c.outLap = Math.max(1, this.lapOf(c) + 1); c.outFor = 0; c.wantPit = false; c.err = null; this.say('retire', { car: c, why }); this.lastOne(); this.safety?.call(c, why); }
   release(c) { c.rail = true; c.skill = 0.85; c.v = Math.max(5, c.vx); c.vd = 0; } // the computer takes over the player's car
 
   step(dt, inp) {
@@ -83,13 +84,14 @@ export class Race {
       this.advance(c, ds, dt);
     }
     if (this.phase !== 'grid') this.contacts();
+    this.safety?.step(dt);
     this.drsRules(inp);
     this.sort(); if ((this.flagT = (this.flagT || 0) + dt) > 0.15) { this.flagT = 0; this.watch(); }
     if (this.mode === 'race' && !this.over && this.me.done) { this.over = true; this.say('finish'); }
   }
-  // Driving help: between key presses the wheel follows the road at the car's own distance from the edge.
+  // Driving help: between key presses the wheel follows the road at the car's own distance from the edge. Behind the safety car it also keeps the distance to the car in front.
   assist(c, inp) {
-    const T = this.track, e = this.eff ||= {}; Object.assign(e, { steer: inp.steer, throttle: inp.throttle, brake: inp.brake, boost: inp.boost, drift: inp.drift }); if (inp.drift || c.dr > 0.3) return e;
+    const T = this.track, e = this.eff ||= {}; Object.assign(e, { steer: inp.steer, throttle: inp.throttle, brake: inp.brake, boost: inp.boost, drift: inp.drift }); if (this.safety?.on) { const V = this.safety.hold(c, gripOf(c)); if (c.v > V) { e.throttle = 0; e.boost = false; e.brake = Math.max(e.brake, clamp((c.v - V) / 7, 0, 1)); } } if (inp.drift || c.dr > 0.3) return e;
     if (c.vx < 6) return e;
     const look = 8 + c.v * 0.32, keep = clamp(this.help > 1 ? c.d + (T.lerpAt(T.line, c.s + look) - c.d) * 0.4 : c.d, -HALF + 1.2, HALF - 1.2), p = T.pose(c.s + look, keep, PO); let a = Math.atan2(p.z - c.z, p.x - c.x) - c.h; a = Math.atan2(Math.sin(a), Math.cos(a));
     if (Math.abs(a) < 1.2) {
@@ -188,7 +190,7 @@ export class Race {
     const T = this.track, L = T.length, soaked = this.sky.wet > 0.5 || this.sky.snow > 0.3; // no DRS on a wet or snowy road, as in the real rules
     for (const c of this.cars) {
       const z = T.inZone(c.s);
-      if (this.phase === 'grid' || c.pit || c.done || c.loose || soaked) { c.drs = c.drsOk = false; continue; }
+      if (this.phase === 'grid' || c.pit || c.done || c.loose || soaked || this.safety?.on || c.total < (this.safety?.noDrs ?? -1e9)) { c.drs = c.drsOk = false; c.drsNext = false; continue; }
       T.drs.forEach((d, i) => { // decide at the detection point
         let g = c.s - d.detect; if (g < -L / 2) g += L; const past = g >= 0 && g < 60;
         if (past && c.det !== i) { c.det = i; const a = this.ahead(c); c.drsNext = this.mode !== 'race' || (c.total > L * 0.4 && a && a.gap < 1); }
@@ -202,8 +204,8 @@ export class Race {
   }
   // the flag for the player: yellow for trouble on the road ahead, blue when a car about to lap them is right behind, and the chequered one at the end
   watch() {
-    const c = this.me, L = this.track.length, was = this.flag || null; let now = null, who = null; if (this.phase === 'grid' || this.mode === 'show') return; if (c.done && this.mode === 'race' && !c.out) now = 'check'; else if (!c.done) for (const q of this.cars) { if (q === c || q.gone || q.pit || q.out && !q.dead) continue; const on = ((q.s - c.s) % L + L) % L, back = L - on, stopped = q.dead || q.loose || (q.v < 14 && this.raceT > 14); if (stopped && on > 4 && on < 460 && Math.abs(q.d) < HALF + 9) { now = 'yellow'; who = q; break; } if (this.mode === 'race' && !this.rule && back < 75 && q.total - c.total > L * 0.5) { now = 'blue'; who = q; } }
-    if (now === was) return; this.flag = now; this.say('flag', { kind: now || (was === 'yellow' ? 'green' : null), car: who });
+    const c = this.me, L = this.track.length, was = this.flag || null; let now = null, who = null; if (this.phase === 'grid' || this.mode === 'show') return; if (c.done && this.mode === 'race' && !c.out) now = 'check'; else if (this.safety?.on) now = ['last', 'in'].includes(this.safety.phase) ? 'ending' : 'safety'; else if (!c.done) for (const q of this.cars) { if (q === c || q.gone || q.pit || q.out && !q.dead) continue; const on = ((q.s - c.s) % L + L) % L, back = L - on, stopped = q.dead || q.loose || (q.v < 14 && this.raceT > 14); if (stopped && on > 4 && on < 460 && Math.abs(q.d) < HALF + 9) { now = 'yellow'; who = q; break; } if (this.mode === 'race' && !this.rule && back < 75 && q.total - c.total > L * 0.5) { now = 'blue'; who = q; } }
+    if (now === was) return; this.flag = now; this.say('flag', { kind: now || (['yellow', 'safety', 'ending'].includes(was) ? 'green' : null), car: who });
   }
   // broadcast-style gap: how long ago did the car in front pass this spot
   gapBetween(front, back) {

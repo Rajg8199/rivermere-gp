@@ -15,16 +15,16 @@ export function stepRail(c, dt, race) {
   if (race.sight && !c.isPlayer) { if ((c.lookT = (c.lookT ?? c.id * 0.013) - dt) <= 0) { c.lookT = 0.1; c.haze = c.pit || c.done ? 0 : race.sight.blind(c, race.t); } c.blind = lerp(c.blind || 0, c.haze || 0, 1 - Math.exp(-dt * 6)); }
   const blind = race.sight && !c.isPlayer ? c.blind : 0; if (blind > 0.01) skill *= 1 - 0.04 * blind * (1.4 - c.rain);
   const hold = g * (1 + ((car.aero ?? 1) - 1) * 0.62); let target = T.vAt(s + c.v * 0.06, hold) * skill;
-  const corner = target < 78;
+  const corner = target < 78, calm = !!race.safety?.on && !c.pit && !c.out && !c.done; if (calm) { target = Math.min(target, race.safety.hold(c, g)); c.cover = 0; c.peek = undefined; } // behind the safety car: single file, no passing
   let want = line, maxLat = 4.2, dMin = -99, dMax = 99;
   c.think = (c.think || 0) - dt;
 
   // mistakes: each corner is a chance to brake too late, run off the road or lose the back of the car
   if (race.trouble && race.phase === 'race' && !c.isPlayer && T.turns.length) {
     const N = T.turns.length; if (c.turn === undefined) { c.turn = T.turns.findIndex(t => t.s - 45 > s); if (c.turn < 0) c.turn = 0; } let to = T.turns[c.turn].s - 45 - s; if (to > L / 2) to -= L; if (to < -L / 2) to += L;
-    if (to <= 0) { const t = T.turns[c.turn]; c.turn = (c.turn + 1) % N; if (!c.err && !c.pit && !c.done && c.v > 18) { c.err = mistake(c, race); if (c.err) { c.err.side = -t.dir; c.err.n = 0; race.say('slip', { car: c, kind: c.err.kind }); } } }
-    if (blind > 0.25 && c.v > 40 && !c.err && !c.pit && !c.done && T.vAt(s + c.v * 0.5, hold) * skill < c.v - 0.5) { /* about to brake */ let q = c.turn, n = 0; while (n < 4 && T.vAt(T.turns[q].s, hold) * skill > c.v - 9) { q = (q + 1) % N; n++; } if (n < 4 && c.guessed !== q) { c.guessed = q; c.err = misjudge(c, race, blind, q, x => T.vAt(x, hold) * skill); if (c.err) race.say('slip', { car: c, kind: c.err.kind, blind }); } }
-    if (c.fail && !c.fail.on && c.total > c.fail.at && !c.pit && !c.done && race.outs < 3) { c.fail.on = true; race.retire(c, c.fail.kind); }
+    if (to <= 0) { const t = T.turns[c.turn]; c.turn = (c.turn + 1) % N; if (!c.err && !c.pit && !c.done && !calm && c.v > 18) { c.err = mistake(c, race); if (c.err) { c.err.side = -t.dir; c.err.n = 0; race.say('slip', { car: c, kind: c.err.kind }); } } }
+    if (blind > 0.25 && c.v > 40 && !c.err && !c.pit && !c.done && !calm && T.vAt(s + c.v * 0.5, hold) * skill < c.v - 0.5) { /* about to brake */ let q = c.turn, n = 0; while (n < 4 && T.vAt(T.turns[q].s, hold) * skill > c.v - 9) { q = (q + 1) % N; n++; } if (n < 4 && c.guessed !== q) { c.guessed = q; c.err = misjudge(c, race, blind, q, x => T.vAt(x, hold) * skill); if (c.err) race.say('slip', { car: c, kind: c.err.kind, blind }); } }
+    if (c.fail && !c.fail.on && c.total > c.fail.at && !c.pit && !c.done && !calm && race.outs < 3) { c.fail.on = true; race.retire(c, c.fail.kind); }
   }
   if (c.err) { const q = c.err; q.t -= dt; q.n += dt;
     if (q.kind === 'early') { let left = q.s - s; if (left < -L / 2) left += L; target = Math.min(target, T.vAt(s + c.v * 0.06 + q.by, hold) * skill); if (left < 0 || q.t <= 0 || c.pit) c.err = null; }
@@ -48,7 +48,7 @@ export function stepRail(c, dt, race) {
     if (gap < -3 && gap > -Math.max(12, c.v * 0.9) && side < 7 && !o.out && !o.loose && o.v > c.v - 6) chased = true;
     if ((o.loose || o.dead) && gap > 0 && gap < 110 && Math.abs(o.d) < HALF + 2) target = Math.min(target, Math.max(24, c.v - 0.1)); // trouble ahead: stop accelerating
     if (c.err?.kind === 'late' && gap > 3 && gap < 36 && side < 3 && dodge === null) { const sd = Math.abs(o.d + c.err.side * 3.2) < HALF - 0.6 ? c.err.side : -c.err.side; dodge = o.d + sd * 3.2; } // braking too late, with a car in the way: steer round it
-    if (gap >= 3.2 && gap < (14 + Math.max(0, c.v - ov) * 1.6 + c.v * 0.12) * (o.loose ? 1.2 : 0.86 + 0.28 * push)) {
+    if (gap >= 3.2 && gap < (14 + Math.max(0, c.v - ov) * 1.6 + c.v * 0.12) * (o.loose ? 1.2 : 0.86 + 0.28 * push) && !(calm && !o.loose && !o.dead && !(o.isPlayer && race.safety.owed.has(c)) && seen > 7)) {
       if (c.think <= 0 || c.passing !== o.id) {
         const room = 2.75 + wide, lim = HALF - 1.1, left = o.d - room, right = o.d + room;
         const okL = left > -lim, okR = right < lim;
@@ -78,7 +78,7 @@ export function stepRail(c, dt, race) {
       if (Math.abs(want) > edge) { want = clamp(want, -edge, edge); if (gap > (you ? -2 : 0)) follow = Math.min(follow, ov - (you ? 3 : 1.5)); }
       maxLat = 7;
     }
-    if (gap < -6 && gap > -20 && !attack && !corner && c.v > 55 && o.v > c.v - 1 && push > 0.5 && c.defend !== race.lapOf(c)) { // one defensive move a lap
+    if (gap < -6 && gap > -20 && !attack && !corner && !calm && c.v > 55 && o.v > c.v - 1 && push > 0.5 && c.defend !== race.lapOf(c)) { // one defensive move a lap
       const kk = T.lerpAt(T.k, s + 150); if (Math.abs(kk) > 0.002) { c.cover = 2.2; c.coverD = Math.sign(kk) * 3.6; c.defend = race.lapOf(c); }
     }
   }
@@ -118,7 +118,7 @@ export function stepRail(c, dt, race) {
   // off the ideal line costs corner speed
   if (corner && !c.pit) target *= 1 - 0.011 * Math.min(6, Math.abs(c.d - line));
   target = Math.min(target, follow); const soft = c.pit ? 0 : c.surf; if (soft === 2) target = Math.min(target, 50); else if (soft === 3) target = Math.min(target, 23);
-  const v = c.v, boost = c.battery > 0.05 && race.phase === 'race' && !corner && v > 40 && (attack || c.cover > 0 || (c.battery > 0.85));
+  const v = c.v, boost = c.battery > 0.05 && race.phase === 'race' && !calm && !corner && v > 40 && (attack || c.cover > 0 || (c.battery > 0.85));
   c.boosting = boost && v < target;
   if (c.boosting) c.battery = Math.max(0, c.battery - dt / 11);
   const lat = v * v * Math.abs(T.lerpAt(T.lineK, s)), cap = latMax(v, CAR.mu * g) * (soft === 2 ? 0.6 : soft === 3 ? 0.62 : 1);

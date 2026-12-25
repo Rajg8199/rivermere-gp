@@ -26,6 +26,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   pickS('mirrors', 'mirrors', [[true, 'On'], [false, 'Off']], () => save.mirrors, v => { save.mirrors = view.mirrors.on = v; });
   $('sLook').onclick = () => { $('set').close(); sayLook(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
   pickS('cine', 'cine', [[true, 'On'], [false, 'Off']], () => save.cine, v => { save.cine = v; });
+  pickS('scSet', 'sc', [[true, 'On'], [false, 'Off']], () => save.safety, v => { save.safety = v; });
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });
   pickS('gearSet', 'gears', [[false, 'Automatic'], [true, 'Manual']], () => save.manual, v => { save.manual = v; race().manual = inp.manual = v; $('gMode').textContent = v ? 'rpm, manual' : 'rpm'; });
   const helpText = () => { $('helpT').textContent = ['No assists at all, and jump starts are punished. Best with a controller.', 'The car holds its lane through bends and limits wheelspin. You steer, brake and pass.', 'Adds automatic braking. Good for a first race.'][save.help]; }; pickS('help', 'help', [[0, 'Off'], [1, 'Standard'], [2, 'Full']], () => save.help, v => { save.help = v; race().help = v; race().tc = v > 0; helpText(); }); helpText();
