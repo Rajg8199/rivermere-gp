@@ -11,6 +11,7 @@ import { Spray, Smoke, SprayPass, lift, soaked } from './spray.js';
 import { CameraRig } from './cameras.js';
 import { Garage } from './garage.js';
 import { Pace } from './pace.js';
+import { Guide } from './guide.js';
 import { TEAMS, clamp, lerp, smooth } from './spec.js';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // steady lights for anyone who asked for less motion
 const GRADE = { day: { con: 1.1, sat: 1.12, dark: [0.96, 1, 1.05], light: [1.02, 1, 0.97] }, sunset: { con: 1.14, sat: 1.14, dark: [0.9, 0.99, 1.12], light: [1.05, 1, 0.93] }, night: { con: 1.08, sat: 1.08, dark: [0.94, 0.99, 1.1], light: [1.01, 1, 0.98] } };
@@ -24,7 +25,7 @@ export class View {
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.0; // the finishing pass develops the picture
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000);
     this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
-    carMaterials(font); this.wheels = new Wheels(this.scene, 8); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
+    carMaterials(font); this.wheels = new Wheels(this.scene, 8); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
     this.views = []; const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); this.time = 0; this.setTrack(T);
     // bright light needs more than eight bits a colour. Eleven are enough, and cost half the work of sixteen when the edges are smoothed; older machines that cannot do it get sixteen
     const gl = r.getContext(), lean = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || [])].includes(4), rt = new THREE.WebGLRenderTarget(4, 4, { ...(lean ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.renderTarget1.samples = 0; this.comp.renderTarget1.depthBuffer = false;

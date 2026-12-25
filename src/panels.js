@@ -28,6 +28,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });
   pickS('gearSet', 'gears', [[false, 'Automatic'], [true, 'Manual']], () => save.manual, v => { save.manual = v; race().manual = inp.manual = v; $('gMode').textContent = v ? 'rpm, manual' : 'rpm'; });
   const helpText = () => { $('helpT').textContent = ['No assists at all, and jump starts are punished. Best with a controller.', 'The car holds its lane through bends and limits wheelspin. You steer, brake and pass.', 'Adds automatic braking. Good for a first race.'][save.help]; }; pickS('help', 'help', [[0, 'Off'], [1, 'Standard'], [2, 'Full']], () => save.help, v => { save.help = v; race().help = v; race().tc = v > 0; helpText(); }); helpText();
+  const guide = () => pickS('guideSet', 'guide', [[2, 'Full line'], [1, 'Corners'], [0, 'Off']], () => save.guide, v => { save.guide = v; }); guide();
   // ---- sound panel: every change is heard at once, on a car lapping out of sight
   const show = () => { const c = pv.on ? pv.car : null; $('pvR').style.transform = `scaleX(${c ? clamp((c.rpm - 3500) / 8500, 0, 1).toFixed(3) : 0})`; const t = c ? `Gear ${c.gear + 1}, ${Math.round(c.v * 3.6)} km/h` : 'Hear a flying lap'; if ($('pvT').textContent !== t) $('pvT').textContent = t; };
   const listen = () => { if (pv.on) return; wake(); pv.start(save.cam); music.mood('listen'); $('pvGo').textContent = 'Stop preview'; }, quiet = () => { if (!pv.on) return; pv.stop(); snd.hush(); music.mood(mood()); $('pvGo').textContent = 'Play preview'; show(); };
@@ -50,5 +51,5 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   $('ownLoad').onclick = () => $('ownFile').click(); $('ownFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 80e6) { say('That file is over 80 MB. Try a lighter model.', true); return; } say('Loading'); await useOwn(await f.arrayBuffer(), f.name.slice(0, 40), false, true); };
   $('ownTurn').onclick = async () => { const v = await vault.get(); view.own.turn(); if (v) vault.put({ ...v, turned: view.own.turned }); recar(); info(); }; $('ownDrop').onclick = () => { view.own = null; vault.clear(); recar(); say('Back to the team car.'); };
   vault.get().then(v => v?.data && useOwn(v.data, v.name, v.turned, false));
-  return { quiet, show, tuneIn, useOwn };
+  return { quiet, show, tuneIn, useOwn, guide };
 }

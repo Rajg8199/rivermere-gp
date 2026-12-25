@@ -34,7 +34,7 @@ export class UI {
   flag(kind, text) { this.hide('flag', !kind); if (kind) { this.cls('flag', kind); this.set('flagT', text); } }
   // the controls, shown to somebody who has not driven yet; null puts them away
   teach(t) {
-    const k = t ? [t.by, t.title, t.now, t.drift].join() : ''; if (this.taught === k) return; this.taught = k; $('teach').hidden = !t; document.querySelector('#touch [data-t=gas]').classList.toggle('ok', !!t?.now); if (!t) return; $('teachT').textContent = t.title; $('teach').className = t.now ? 'now' : '';
+    const k = t ? [t.by, t.title, t.now, t.drift, t.guide].join() : ''; if (this.taught === k) return; this.taught = k; $('teach').hidden = !t; document.querySelector('#touch [data-t=gas]').classList.toggle('ok', !!t?.now); if (!t) return; $('teachT').textContent = t.title; $('teach').className = t.now ? 'now' : ''; $('teachG').hidden = !t.guide;
     $('teachL').hidden = t.by === 'touch'; $('teachL').replaceChildren(...CONTROLS[t.by].filter(([, what]) => what !== 'Drift' || t.drift).map(([caps, what]) => { const li = document.createElement('li'), row = document.createElement('span'); for (const c of caps) { const e = document.createElement('kbd'); if (ARROW[c]) { e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW[c]}"/></svg>`; e.setAttribute('aria-label', `${c} arrow`); } else e.textContent = c; row.append(e); } li.append(row, what); return li; }));
   }
   begin(race, keys) {
