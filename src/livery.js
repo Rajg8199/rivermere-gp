@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng, TEAMS } from './spec.js';
-import { canvas } from './tex.js';
+import { canvas, once } from './tex.js';
 import { STRIP, ART, SHEET, NOSE, TAIL } from './bodywork.js';
 import { profile } from './shape.js';
 // The paint of each car, drawn on one sheet. Every painted part has two strips on it, one for each side; across is tail to nose, up is from the belly to the spine.
@@ -166,4 +166,4 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     const q = rng(id.length * 7 + 3); for (let i = 0; i < 2600; i++) { const x = q(), y = q() * H * 0.72, f = (1 - x) * 0.5 + 0.1; g.fillStyle = q() < 0.5 ? `rgba(20,18,16,${0.07 * f})` : `rgba(190,175,150,${0.045 * f})`; g.fillRect(x * W, y, 3 + q() * 22, 1 + q() * 1.4); }
   });
 }
-export const livery = (tm, font, scale = 1, test) => { const t = new THREE.CanvasTexture(drawLivery(tm, font, scale, test)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
+export const livery = (tm, font, scale = 1, test) => { const t = new THREE.CanvasTexture(drawLivery(tm, font, scale, test)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return once(t); };

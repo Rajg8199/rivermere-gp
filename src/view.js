@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { LEAN } from './tex.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { buildWorld } from './world.js';
 import { Atmosphere, SUN, W } from './sky.js';
@@ -26,7 +27,7 @@ const V3 = THREE.Vector3, spd0 = c => Math.min(60, c.v || 0);
 
 export class View {
   constructor(canvas, T, font, look = ['sunset', 'dry']) {
-    this.font = font; this.pace = new Pace(); this.lines = 0; this.smear = true; /* the edges of the picture blur a little at speed */ const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.font = font; if (LEAN) canvas.addEventListener('webglcontextrestored', () => location.reload()); /* what a phone has thrown away cannot be put back */ this.pace = new Pace(); this.lines = 0; this.smear = true; /* the edges of the picture blur a little at speed */ const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.0; // the finishing pass develops the picture
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000);
     this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
