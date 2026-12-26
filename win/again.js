@@ -1,0 +1,3 @@
+// Runs in a second start of the app, after its page was killed on purpose: is the game back, and the progress of the first start still there?
+const t = performance.now(); while (!(window.GP && document.getElementById('load').hidden && !GP.busy) && performance.now() - t < 400000) await new Promise(r => setTimeout(r, 200));
+const out = [`${window.GP ? 'ok  ' : 'FAIL'} the game is back after its page was killed`, `${localStorage.getItem('rivermere-test') ? 'ok  ' : 'FAIL'} progress from the first start is still there`]; if (out.some(l => l.startsWith('FAIL'))) throw new Error(out.join('\n')); return out.join('\n');
