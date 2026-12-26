@@ -75,7 +75,7 @@ export function sharpen(team) { const m = skinOf(team); if (shared.small || m.us
 const BODY = ['front', 'rear', 'cover', 'mirrors', 'halo', 'exhaust'], DRIVER = ['suit', 'helmet'];
 export function refit(team, kinds) {
   const m = shared.skins[team], h = shared.helmets[team], any = l => kinds.some(k => l.includes(k)); if (m && any(['finish'])) finishAs(m, TEAMS[team].look?.finish); if (m && any(['decal'])) { m.map.dispose(); m.map = paintOf(team, m.userData.size); } if (h && any(['helmet'])) { h.map.dispose(); h.map = helmet(TEAMS[team]); }
-  if (any(DRIVER)) delete shared.driver[team]; if (any(BODY)) unbuild(team); if (any(['rims'])) unrim(team);
+  if (any(DRIVER) && shared.driver[team]) { for (const g of Object.values(shared.driver[team])) g.dispose(); delete shared.driver[team]; } if (any(BODY)) unbuild(team); if (any(['rims'])) unrim(team);
 }
 const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
 const unrim = team => { for (const w of shared.sets) for (const a of w.axles) { for (const o of a.rim[team] || []) { w.scene.remove(o); o.geometry.dispose(); o.dispose(); } delete a.rim[team]; } };
