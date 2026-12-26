@@ -3,6 +3,7 @@ node_modules/
 
 # made by npm run build and npm run app
 dist/
+out/
 *.app/
 *.dmg
 mac/test/

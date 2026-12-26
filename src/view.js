@@ -53,7 +53,7 @@ export class View {
   // picks what this computer can draw in time (goal, in seconds): the size of the picture first, then, if even the smallest is too slow, less detail. fixed: the player has chosen the detail
   async fit(draw, goal, fixed) {
     const LESS = { ultra: 'high', high: 'medium', medium: 'low' }, P = this.pace; if (P.on && P.to(P.begin) !== null) this.size(); for (;;) {
-      const s = this.took = await this.measure(draw), at = k => s * (0.3 + 0.7 * (k / P.k) ** 2); if (!P.on) return s; if (at(P.low) > goal && LESS[this.q] && !fixed) { this.quality(LESS[this.q], this.lines, true); continue; }
+      let s = await this.measure(draw); const at = k => s * (0.3 + 0.7 * (k / P.k) ** 2), slow = () => at(P.low) > goal && LESS[this.q] && !fixed; if (P.on && slow() && s < 0.12) { await new Promise(r => setTimeout(r, 250)); s = Math.min(s, await this.measure(draw)); } /* perhaps the computer was busy with something else just then */ this.took = s; if (!P.on) return s; if (slow()) { this.quality(LESS[this.q], this.lines, true); continue; }
       // a smaller picture only helps when the chip is what takes the time. When the computer is busy with other things it would just be less sharp, so it goes back
       const was = P.k, k = was * Math.sqrt(clamp((goal * 0.92 / s - 0.3) / 0.7, 0, 4)); if (k < was - 0.02 && P.to(Math.max(P.low, Math.floor(k * 20) / 20)) !== null) { this.size(); this.took = await this.measure(draw); if (this.took > s * 0.95 && P.to(was) !== null) this.size(); } return s;
     }
