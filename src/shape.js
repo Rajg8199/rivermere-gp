@@ -125,19 +125,19 @@ export class Shade {
       if (s > 1) for (let i = 0; i <= s; i++) for (let j = 0; j <= s - i; j++) { const u = i / s, v = j / s; mark(ax + ux * u + vx * v + dx, ay + uy * u + vy * v + dy, az + uz * u + vz * v + dz); }
     } return this;
   }
-  // writes the light that reaches each point into the fourth colour channel
-  bake(g, { reach = 0.6, floor = 0.8, dx = 0, dy = 0, dz = 0 } = {}) {
-    const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, [wx, wy, wz] = this.w, [mx, my, mz] = this.min, q = this.cell, r = 1 / q, A = this.a, D = this.dirs, rays = D.length, R = reach * r + 1;
+  // writes the light that reaches each point into the fourth colour channel. swift: a third quicker, for shapes whose points do not lie exactly on the borders between cubes, where rounding decides (cars; not crates and hulls that are measured in whole cubes)
+  bake(g, { reach = 0.6, floor = 0.8, dx = 0, dy = 0, dz = 0, swift = false } = {}) {
+    const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, [nx, ny, nz] = this.n, [wx, wy] = this.w, [mx, my, mz] = this.min, q = this.cell, r = 1 / q, A = this.a, D = this.dirs, rays = D.length, R = EDGE - reach / q - 1, O = (EDGE * wy + EDGE) * wx + EDGE;
     for (let i = 0, n = P.length / 3; i < n; i++) {
-      const a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], s = c < 0 ? -1 : 1, k = -1 / (s + c), e = a * b * k, t0 = 1 + s * a * a * k, t1 = s * e, t2 = -s * a, b1 = s + b * b * k, h0 = P[i * 3 + 1] + dy + b * q * 1.8, X = (P[i * 3] + dx + a * q * 1.8 - mx) * r + EDGE, Y = (h0 - my) * r + EDGE, Z = (P[i * 3 + 2] + dz + c * q * 1.8 - mz) * r + EDGE;
-      const wild = X < R || Y < R || Z < R || X + R > wx || Y + R > wy || Z + R > wz; let sum = 0; // so far out that a look may leave even the border
+      const a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], s = c < 0 ? -1 : 1, k = -1 / (s + c), e = a * b * k, t0 = 1 + s * a * a * k, t1 = s * e, t2 = -s * a, b1 = s + b * b * k, X = P[i * 3] + dx + a * q * 1.8, Y = P[i * 3 + 1] + dy + b * q * 1.8, Z = P[i * 3 + 2] + dz + c * q * 1.8, X1 = (X - mx) * r + EDGE, Y1 = (Y - my) * r + EDGE, Z1 = (Z - mz) * r + EDGE;
+      const near = swift && Math.min(X1, Y1, Z1) > EDGE - R && X1 < nx + EDGE + R && Y1 < ny + EDGE + R && Z1 < nz + EDGE + R; let sum = 0; // near enough that no look can leave the border
       for (let d = 0; d < rays; d += 3) {
-        const d0 = D[d], d1 = D[d + 1], d2 = D[d + 2], h = t1 * d0 + b1 * d1 + b * d2, x = (t0 * d0 + e * d1 + a * d2) * r, y = h * r, z = (t2 * d0 - b * d1 + c * d2) * r;
+        const d0 = D[d], d1 = D[d + 1], d2 = D[d + 2], x = t0 * d0 + e * d1 + a * d2, y = t1 * d0 + b1 * d1 + b * d2, z = t2 * d0 - b * d1 + c * d2;
         // the looks get further apart, and near things count most
-        let t = q * 0.4, l = q; if (!wild) for (; t < reach; t += l, l *= 1.12) {
-          if (h0 + h * t < 0) { sum += floor * (1 - 0.5 * t / reach); break; } const m = ((Z + z * t | 0) * wy + (Y + y * t | 0)) * wx + (X + x * t | 0); if (A[m >> 5] >>> (m & 31) & 1) { const f = t / reach; sum += 1 - f * f; break; }
-        } else for (; t < reach; t += l, l *= 1.12) {
-          if (h0 + h * t < 0) { sum += floor * (1 - 0.5 * t / reach); break; } const u = X + x * t | 0, v = Y + y * t | 0, w = Z + z * t | 0, m = (w * wy + v) * wx + u; if (u >= 0 && v >= 0 && w >= 0 && u < wx && v < wy && w < wz && A[m >> 5] >>> (m & 31) & 1) { const f = t / reach; sum += 1 - f * f; break; }
+        let t = q * 0.4, l = q; if (near) { const u = x * r, v = y * r, w = z * r; for (; t < reach; t += l, l *= 1.12) {
+          if (Y + y * t < 0) { sum += floor * (1 - 0.5 * t / reach); break; } const m = ((Z1 + w * t | 0) * wy + (Y1 + v * t | 0)) * wx + (X1 + u * t | 0); if (A[m >> 5] >>> (m & 31) & 1) { const f = t / reach; sum += 1 - f * f; break; }
+        } } else for (; t < reach; t += l, l *= 1.12) {
+          const h = Y + y * t; if (h < 0) { sum += floor * (1 - 0.5 * t / reach); break; } const u = (X + x * t - mx) / q | 0, v = (h - my) / q | 0, w = (Z + z * t - mz) / q | 0; if (u < 0 || v < 0 || w < 0 || u >= nx || v >= ny || w >= nz) continue; const m = (w * wy + v) * wx + u + O; if (A[m >> 5] >>> (m & 31) & 1) { const f = t / reach; sum += 1 - f * f; break; }
         }
       }
       C[i * 4 + 3] = Math.round(255 * Math.max(0.03, 1 - sum / (rays / 3)));

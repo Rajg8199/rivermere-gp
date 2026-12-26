@@ -73,7 +73,7 @@ export class Harbour {
 
   // copies of one shape, grouped by place so that whole groups can be skipped when they are out of sight. list: { x, y, z, h: heading, k: size, c: colour, p: pitch }
   many(geo, m, list, o) { return ST.copies(this.root, geo, m, list, o); }
-  build() { this.quays(); this.mole(); this.port(); this.fleet(); this.wheel(); this.promenade(); this.sailors(); this.gulls(); this.town.build(); }
+  *build() { this.quays(); yield; this.mole(); yield; this.port(); yield; this.fleet(); yield; this.wheel(); yield; this.promenade(); yield; this.sailors(); yield; this.gulls(); yield; yield* this.town.build(); yield; }
 
   // ---- the breakwater: a curved stone mole with a parapet, boulders on the sea side, a lighthouse at its end and a cruise ship alongside
   mole() {

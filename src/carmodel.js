@@ -47,7 +47,7 @@ const LEVEL = { show: 1, near: 0.6, mid: 0.34, far: 0.17 }, PARTS = ['near', 'mi
 const plain = (kit, shade) => kit.build(shade);
 export function carGeo(team, level) {
   const k = team + level; if (shared.geo[k]) return shared.geo[k]; const q = LEVEL[level], { body, flap } = shape(team, q), b = plain(body), f = plain(flap), out = { body: b, flap: f };
-  if (q > 0.3) { const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); S.bake(b); S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2] }); if (level === 'near') { const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1] }); } } else soften(b);
+  if (q > 0.3) { const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); S.bake(b, { swift: true }); S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2], swift: true }); if (level === 'near') { const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver, { swift: true }); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1], swift: true }); } } else soften(b);
   for (const g of [b, f]) g.computeBoundingSphere(); return shared.geo[k] = out;
 }
 // the same shell with some parts missing: it keeps all its points and leaves out the triangles that belong to those parts
