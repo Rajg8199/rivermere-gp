@@ -1,6 +1,6 @@
 # Rivermere GP
 
-A 3D formula racing game that runs in the browser and as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
+A 3D formula racing game for Windows, Mac, Android and iPhone. It runs in the browser, can be installed like an app, and also comes as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
 
 **[Play it in your browser](https://rivermere-gp.vercel.app)**
 
@@ -53,7 +53,21 @@ Every race pays prize money. Spend it on your own car:
 
 ![The home screen](docs/home.jpg)
 
-## Play
+## On your device
+
+Open **[rivermere-gp.vercel.app](https://rivermere-gp.vercel.app)** in a current browser. To keep it as an app, with its own icon, the whole screen and no need for a connection:
+
+| Device | How |
+| --- | --- |
+| Windows, Android | Press Install in the settings of the game, or in the menu of the browser |
+| iPhone, iPad | In Safari, tap Share, then Add to Home Screen |
+| Mac | In Safari, choose File, then Add to Dock, or build the Mac app below |
+
+On a phone the game always lies on its side, even when the rotation of the screen is locked. The left thumb steers by sliding, the right one has the pedals.
+
+![A race on a phone](docs/phone.jpg)
+
+## Build it yourself
 
 You need [Node.js](https://nodejs.org) (tested with version 26).
 
@@ -113,8 +127,9 @@ Runs the driving, rivals, race rules, career, garage, sound, music and scenery c
 | `score.js`, `studio.js`, `music.js` | Music |
 | `ui.js`, `menu.js`, `panels.js` | Race display and menus |
 | `challenge.js`, `photo.js`, `keys.js` | Challenge links, photo mode and your own keys |
+| `shell.js`, `touch.js`, `install.js` | Phones: lying on their side, thumbs, and installing the game |
 
-`mac` holds the Mac app and `test` the tests.
+`web` holds what a web server needs for installing the game, `mac` the Mac app and `test` the tests.
 
 ## Credits
 
