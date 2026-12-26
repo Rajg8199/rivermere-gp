@@ -54,6 +54,8 @@ export function carGeo(team, level) {
 const tags = g => g.userData.tags ||= (() => { const P = g.attributes.position.array, I = g.index.array, t = new Uint16Array(I.length / 3); for (let i = 0; i < t.length; i++) { const [a, b, c] = [I[i * 3] * 3, I[i * 3 + 1] * 3, I[i * 3 + 2] * 3]; t[i] = partAt((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3); } return t; })();
 const sift = (g, keep) => { const T = tags(g), I = g.index.array, o = []; for (let i = 0; i < T.length; i++) if (keep(T[i])) o.push(I[i * 3], I[i * 3 + 1], I[i * 3 + 2]); const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(new THREE.BufferAttribute(new I.constructor(o), 1)); n.boundingSphere = g.boundingSphere?.clone() || null; return n; };
 const shellOf = (team, level, lost) => { const g = carGeo(team, level).body; return lost ? shared.geo[team + level + '-' + lost] ||= sift(g, t => !(t & lost)) : g; };
+// such a shape is large, so it goes as soon as no car wears it any more. Its points belong to the whole car and stay
+const worn = {}, wear = (team, lost, n) => { if (!lost) return; const w = `${team}-${lost}`; if (worn[w] = (worn[w] || 0) + n) return; delete worn[w]; for (const l of PARTS) { const k = `${team}${l}-${lost}`, g = shared.geo[k]; if (!g) continue; for (const o of [shared['sh' + g.uuid], g]) if (o) { for (const a of Object.keys(o.attributes)) o.deleteAttribute(a); o.dispose(); } delete shared['sh' + g.uuid]; delete shared.geo[k]; } };
 // one part, to fly through the air: its shape, its middle and its size. The rear wing takes the flap with it
 export function pieceOf(team, bit) { return shared.pieces[team + '-' + bit] ||= (() => { const q = carGeo(team, 'near'), geo = sift(q.body, t => t === bit), P = geo.attributes.position.array, lo = [9, 9, 9], hi = [-9, -9, -9]; for (const i of geo.index.array) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[i * 3 + k]); hi[k] = Math.max(hi[k], P[i * 3 + k]); } const mid = lo.map((v, k) => (v + hi[k]) / 2); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...mid), 1.2); return { skin: skinOf(team), mid, size: Math.max(...lo.map((v, k) => hi[k] - v)) / 2, meshes: [[geo, 0, 0, 0], ...(bit === 64 ? [[q.flap, ...FLAP]] : [])] }; })(); }
 // far away, shade by height and by which way a surface faces
@@ -120,7 +122,9 @@ export class CarView {
   // 0 is the most detailed shape this view has
   lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.make(i); this.levels.forEach((l, k) => { if (l) l[0].visible = l[1].visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
   // take parts off, or put them all back: lost holds one bit for each missing part, as in breakage.js
-  strip(lost) { this.lost = lost; this.levels.forEach((l, i) => { if (l) l[0].geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); }
+  strip(lost) { const old = this.lost; this.lost = lost; this.levels.forEach((l, i) => { if (l) l[0].geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); wear(this.team, lost, 1); wear(this.team, old, -1); }
+  // the car leaves the race for good
+  leave() { wear(this.team, this.lost, -1); this.lost = 0; }
   get far() { return this.level >= this.levels.length - 1; }
   // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two
   detail(px) { const edge = this.names.length > 3 ? [0, 95, 34] : [95, 34], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
