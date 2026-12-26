@@ -27,6 +27,8 @@ import { setupWorkshop } from './workshop.js';
 import { Photo } from './photo.js';
 import { spoken } from './keys.js';
 import { setupDuel } from './challenge.js';
+import { setupTouch } from './touch.js';
+import { setupInstall } from './install.js';
 import { ROUNDS, TIMES, SKIES, MEDALS, plan, newSeason, scoreRound, pointsFor, likelyGrid, standings, packGhost, keyOf, nameOf, medal } from './modes.js';
 import { UI, $, fmt, ord, num } from './ui.js';
 
@@ -49,7 +51,7 @@ async function boot() {
   let T = buildTrack(layout(p0.track, p0.reverse)), built = p0.track + !!p0.reverse, view; const snd = new Sound(), music = new Music(), pv = new Preview(T, snd); snd.type = save.engine; snd.sky.theme = T.def.theme; music.style = pieceFor(save);
   await step('Planting the trees', 0.25); try { view = new View($('gl'), T, FONT, [p0.time, p0.sky]); } catch (e) { console.error(e); $('loadT').textContent = document.createElement('canvas').getContext('webgl2') ? 'The circuit could not be built. Reload the page to try again.' : 'This browser could not start WebGL. Try turning on hardware acceleration.'; return; }
   view.quality(save.gfx, save.lines, save.steady); view.smear = save.smear; view.mirrors.on = save.mirrors; await step('Warming the engines', 0.7); { let k = 0; for (const _ of snd.prepare()) await step('Warming the engines', 0.7 + 0.24 * Math.min(1, ++k / 30)); }
-  const inp = new Input(), ui = new UI(T, FONT), rig = view.rig, touch = coarse || args.has('touch'), fire = new Fireworks(view.parts, snd);
+  const inp = Object.assign(new Input(), { fingers: coarse }), ui = new UI(T, FONT), rig = view.rig, touch = coarse || args.has('touch'), fire = new Fireworks(view.parts, snd);
   let race, state = 'menu', acc = 0, last = performance.now(), grid = null, frames = 0, fpsT = 0, endT = 0, auto = args.has('auto'), mood = 'menu', board = [], clock = 0, wasPit = '', busy = false, tape = null, pod = null, final = null, frozen = false, slowT = 0, pace = 1, boltT = 9, reel = null, beat = 0, key = '', was = '', flagT = 0, album = [], neutral = false;
   const hint = { get go() { return inp.pad ? 'Hold the right trigger to go' : touch ? 'Hold Gas to go' : `Hold ${key1('gas')} to go`; }, get drs() { return inp.pad ? 'Press X' : touch ? 'Tap DRS' : `Press ${key1('drs')}`; }, get pit() { return inp.pad ? 'D-pad to change' : touch ? 'Tap Pit to change' : '1 to 5 to change'; }, get ers() { return inp.pad ? 'Hold A' : touch ? 'Hold ERS' : `Hold ${key1('boost')}`; } }, key1 = k => spoken(save.keys, k, save.keyNames);
 
@@ -67,7 +69,7 @@ async function boot() {
   const setCars = r => { clear(); tape = null; race = r; view.world.movesIn(r.cars.some(c => c.team === MINE) ? TEAMS[MINE] : null); view.setCars(r.cars, r.safety?.car); r.cars.forEach(c => { c.px = c.pz = c.ph = undefined; }); acc = 0; wasPit = ''; radio.begin(r.mode === 'show' ? null : r); };
   const app = globalThis.webkit?.messageHandlers?.rivermere; // only there inside the Mac app, which likes to know whether a race is on
   const SCENES = ['intro', 'podium', 'replay'];
-  const go = s => { state = s; const play = s === 'play', scene = SCENES.includes(s); inp.live = play; view.pace.calm(play ? 4 : 2.5); $('menu').hidden = s !== 'menu'; $('hud').hidden = !(play || s === 'pause' || (s === 'ending' && !director.on)); $('res').hidden = s !== 'results'; $('photo').hidden = s !== 'photo'; $('touch').hidden = !(touch && play); $('skip').hidden = !scene; document.body.classList.toggle('cine', scene); document.body.classList.toggle('touching', touch); if (s === 'pause') snd.hush(); app?.postMessage(s); };
+  const go = s => { state = s; if (s !== 'play') thumbs?.release(); const play = s === 'play', scene = SCENES.includes(s); inp.live = play; view.pace.calm(play ? 4 : 2.5); $('menu').hidden = s !== 'menu'; $('hud').hidden = !(play || s === 'pause' || (s === 'ending' && !director.on)); $('res').hidden = s !== 'results'; $('photo').hidden = s !== 'photo'; $('touch').hidden = !(touch && play); $('skip').hidden = !scene; document.body.classList.toggle('cine', scene); document.body.classList.toggle('touching', touch); if (s === 'pause') snd.hush(); app?.postMessage(s); };
   const wake = () => { const ac = snd.start(); if (ac) music.start(ac, snd.master); }; // browsers only allow sound after a click or key press
   for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { once: true });
   // small sounds for the menus. A label and the box inside it both report the same click, so the second is ignored
@@ -89,7 +91,7 @@ async function boot() {
   const midGrid = () => menu.plan.career ? gridFor(save.career) : likelyGrid(menu.plan.team, menu.plan.cars);
   // a friend's lap that arrived as a link, or was pasted in
   const duel = setupDuel({ save, store, plan: () => plan(save), mine: k => ghosts[k + '-t'] || null, fmt, changed: () => { menu?.fill(); }, go: async () => { if (state !== 'menu') home(); while (busy) await sleep(60); await change(); start(); } });
-  const start = () => { if (busy) return; const p = menu.plan; if (p.career && !p.live) return hq.edit(true); if (p.mode === 'season' && !p.live) { save.season = newSeason(save.team, save.level, save.laps, save.cars); store(); } if (p.solo) { grid = null; session(p.mode); } else { grid = midGrid(); session('race', grid, p.mode === 'knockout' ? 'knockout' : null); } };
+  const start = () => { if (busy) return; widen(); const p = menu.plan; if (p.career && !p.live) return hq.edit(true); if (p.mode === 'season' && !p.live) { save.season = newSeason(save.team, save.level, save.laps, save.cars); store(); } if (p.solo) { grid = null; session(p.mode); } else { grid = midGrid(); session('race', grid, p.mode === 'knockout' ? 'knockout' : null); } };
 
   // mode: race | qualify | trial | drift; rule: knockout or null; again: skip the opening scene
   const session = (mode, g = null, rule = null, again = false) => {
@@ -115,10 +117,13 @@ async function boot() {
   let before = 'race'; const pause = () => { if (state !== 'play') return; before = mood; feel('pause'); go('pause'); $('pause').showModal(); }, resume = () => { if (state !== 'pause') return; for (const d of ['pause', 'set', 'look', 'sound']) $(d).close(); panels.quiet(); inp.keys.clear(); inp.hits.length = 0; last = performance.now(); feel(before); go('play'); };
   // photo mode: from the pause menu and back to it
   const photo = new Photo({ view, rig, race: () => race, T: () => T, app, draw: () => draw(0), name: () => T.def.name, tap: () => snd.tap('pick') }), closePhoto = () => { if (state !== 'photo') return; photo.close(); go('pause'); $('pause').showModal(); }; $('pPhoto').onclick = () => { $('pause').close(); photo.open(); $('phHelp').textContent = touch ? 'Drag to look around, pinch to come closer.' : 'Drag to look around and scroll to come closer. W A S D moves the camera, E and Q lift and lower it. H hides these buttons.'; go('photo'); }; $('phOff').onclick = closePhoto;
-  $('resume').onclick = resume; $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); }); $('restart').onclick = () => { $('pause').close(); session(race.mode, grid, race.rule, true); }; $('quit').onclick = home;
+  $('resume').onclick = () => { widen(); resume(); }; $('pause').addEventListener('cancel', e => { e.preventDefault(); resume(); }); $('restart').onclick = () => { $('pause').close(); session(race.mode, grid, race.rule, true); }; $('quit').onclick = home;
   if (app) { addEventListener('blur', pause); addEventListener('rivermere:settings', () => { pause(); if (['menu', 'pause'].includes(state) && !busy && !$('sound').open && !$('look').open && !$('set').open) $('set').showModal(); }); } // switching to another app pauses the race, and the app's own menu can open the settings
   document.addEventListener('visibilitychange', () => { if (args.has('debug')) return; if (document.hidden) { pause(); snd.ac?.suspend(); } else snd.ac?.resume(); });
-  for (const b of $('touch').querySelectorAll('button')) { const on = v => e => { e.preventDefault(); b.classList.toggle('on', v); if (b.dataset.t) inp.touch[b.dataset.t] = v; else if (v) inp.hits.push(b.dataset.k); }; b.addEventListener('pointerdown', on(true)); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, on(false)); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  const thumbs = setupTouch(inp); setupInstall();
+  // on a phone the game takes the whole screen where the browser allows it: Android does, an iPhone only once the game is on its home screen
+  const widen = () => { const e = document.documentElement; if (!coarse || document.fullscreenElement || !e.requestFullscreen || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return; e.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* then it stays as it is */ }); };
+  document.addEventListener('fullscreenchange', () => { if (coarse && !document.fullscreenElement) pause(); });
 
   // ---- results
   const button = (id, text, f) => { const b = $(id); b.hidden = !text; b.textContent = text || ''; b.onclick = f || null; }, page = (title, sub, head, rows) => { $('rTitle').textContent = title; $('rSub').textContent = sub; ui.table(head, rows); button('rMore', tape?.best(5).length ? 'Watch the highlights' : '', replay); go('results'); document.querySelector('#rBody tr.me')?.scrollIntoView({ block: 'nearest' }); };
@@ -247,11 +252,16 @@ async function boot() {
     snd.sky = { rain: v.rain, wet: v.wet, snow: v.snow, storm: view.atm.near, night: view.look[0] === 'night', theme: T.def.theme, ...around(c), sea: view.world.har?.close(view.cam.position) || 0, town: view.world.oas?.close(view.cam.position) || 0, fall: 0 }; { const near = view.world.val || view.world.wod; if (near) Object.assign(snd.sky, near.close(view.cam.position)); } billboard(); snd.wash = view.wash; snd.slow = 0.45 + 0.55 * pace; music.tick(heat(dt || 0.016)); if (pv.on) { pv.update(dt || 0.016); panels.show(); } else if (state !== 'pause' && state !== 'photo') snd.update(c, race.cars, view.cam, rig, clamp(stands(), 0, 1), m === 'tour' || pod ? 'menu' : m, dt || 0.016);
   };
   // the other cars of a big grid are made one piece at a time while the menu is open, so that a race does not begin with a wait
+  // the picture is as small as it may get and the game is still slow: then it is drawn with less detail. A computer has to be really slow for that, and forgets it by the next visit; a phone remembers. Whoever has chosen the detail keeps it
+  let slowFor = 0; const relief = dt => {
+    const P = view.pace; if (save.picked || view.q === 'low' || !save.steady || P.k > Math.max(P.low, P.soft) + 0.011 || !(P.fps > 0 && P.fps < (coarse ? 38 : 24))) { slowFor = Math.max(0, slowFor - dt * 2); return; }
+    if ((slowFor += dt) < 5) return; slowFor = -4; const to = view.q === 'medium' ? 'low' : 'medium'; if (coarse) { save.gfx = to; store(); } view.quality(to, save.lines, save.steady); ui.message('Less detail now, to keep it smooth', '', 3);
+  };
   let laterT = 0, made = ''; const ahead = dt => { if ((laterT += dt) < 0.25) return; laterT = 0; const p = menu.plan, k = p.cars + ' ' + p.team; if (made !== k && !ready(fieldOf(p.cars, p.team))) made = k; };
   const draw = dt => { pose(dt); if (indoors()) { if (album.length && dt) develop(); else if (!busy) ahead(dt); view.indoors(dt); } else view.draw(dt); };
   const frame = now => {
     requestAnimationFrame(frame); const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; inp.poll(); keys(); advance(dt); draw(state === 'pause' || state === 'photo' ? 0 : dt);
-    frames++; fpsT += real; if (fpsT > 2.5) { api.fps = frames / fpsT; frames = fpsT = 0; } if ((state === 'play' || state === 'ending') && !document.hidden && (!args.has('debug') || api.steady)) { view.pace.soft = music.busy ? 0.8 * view.pace.begin : 0; view.keep(real); }
+    frames++; fpsT += real; if (fpsT > 2.5) { api.fps = frames / fpsT; frames = fpsT = 0; } if ((state === 'play' || state === 'ending') && !document.hidden && (!args.has('debug') || api.steady)) { view.pace.soft = music.busy ? 0.8 * view.pace.begin : 0; view.keep(real); relief(real); }
   };
   // for tests: ?debug=1 opens the game's controls to the browser console
   const api = { fps: 0, get shop() { return shop; }, hq, tryOn, photo, duel, save, view, rig, snd, music, pv, inp, ui, menu, director, fire, ghosts, session, home, start, change, skipScene: skip, replay, midGrid, draw, get race() { return race; }, get state() { return state; }, get mood() { return mood; }, get T() { return T; }, get tape() { return tape; }, get pod() { return pod; }, get reel() { return reel; }, get busy() { return busy; }, useOwn: panels.useOwn, poll() { inp.poll(); keys(); }, skip(sec, dt = 1 / 60) { for (let t = 0; t < sec; t += dt) { advance(dt); pose(dt); } draw(1 / 60); }, dress, develop, get album() { return album; }, set auto(v) { auto = v; },
@@ -259,4 +269,4 @@ async function boot() {
   await step('Lights out soon', 0.95); home(); view.r.compile(view.scene, view.cam); while (busy) await sleep(30); draw(0.016); veil(null); duel.fromAddress(); addEventListener('hashchange', () => { if (state === 'menu') duel.fromAddress(); }); if (app) wake(); requestAnimationFrame(t => { last = t; frame(t); });
   setTimeout(() => music.prepare(touch), 400); // rendered by the browser's audio thread, so the menu stays smooth
 }
-boot();
+if (!window.shell) boot(); // see shell.js

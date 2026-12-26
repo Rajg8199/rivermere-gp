@@ -26,7 +26,7 @@ export function setupWorkshop(o) {
   // ---- on the left: the money, and what can be worked on
   const groups = () => {
     const c = ca(), done = Object.keys(PARTS).reduce((n, k) => n + stepOf(c, k), 0), row = (name, what) => all(el('b', name), el('span', what)), here = document.activeElement?.closest?.('#shG') ? document.activeElement.value : null;
-    seg('shG1', 'shG', [[UP, row('Upgrades', done ? `${done} of ${STEPS * Object.keys(PARTS).length} steps` : 'Not started')]], () => at, go); seg('shG2', 'shG', KINDS.map(k => [k, row(GEAR[k].name, itemOf(k, fitted(c, k))[1])]), () => at, go); if (here !== null) $('shG').querySelector(`input[value="${here}"]`)?.focus();
+    seg('shG1', 'shG', [[UP, row('Upgrades', done ? `${done} of ${STEPS * Object.keys(PARTS).length}` : 'None yet')]], () => at, go); seg('shG2', 'shG', KINDS.map(k => [k, row(GEAR[k].name, itemOf(k, fitted(c, k))[1])]), () => at, go); if (here !== null) $('shG').querySelector(`input[value="${here}"]`)?.focus();
   };
   // ---- on the right: eight upgrades, or the choices for one kind of accessory with their colours
   const upgrade = k => { const p = PARTS[k], cost = price(ca(), k); if (!buy(ca(), k)) return cost === null ? say(`${p.name}: there is nothing left to improve.`) : say(`You need ${cash(short(cost, ca().money))} more for this step.`); store(); o.changed(); state(); say(`${p.name} improved. Now ${p.say(carOf(ca().parts))}.`); };

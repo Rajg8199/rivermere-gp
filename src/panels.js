@@ -20,7 +20,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
     $('steadyT').textContent = save.steady ? 'When the game cannot hold 60 frames per second, it draws the scene a little smaller for a moment. It returns to full size by itself.' : 'The scene is always drawn at full size, even when that makes the game slower.';
     const b = t => Object.assign(document.createElement('b'), { textContent: t }), full = d.w >= d.W - 2; $('drawn').replaceChildren('Picture ', b(by(d.W, d.H)), full ? ', drawn at full size.' : ', drawn at ', ...(full ? [] : [b(by(d.w, d.h)), ' and enlarged.']), ...(view.ran ? [' Last drive: ', b(`${Math.round(view.ran)} frames per second`), '.'] : []));
   };
-  pickS('gfx', 'gfx', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => save.gfx, v => { save.gfx = v; picture(); });
+  pickS('gfx', 'gfx', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => save.gfx, v => { save.gfx = v; save.picked = true; picture(); });
   pickS('lines', 'lines', [[0, 'Automatic'], [1080, 'Full HD'], [1440, '1440p'], [2160, '4K']], () => save.lines, v => { save.lines = v; picture(); });
   pickS('steady', 'steady', [[true, 'On'], [false, 'Off']], () => save.steady, v => { save.steady = v; picture(); });
   pickS('smear', 'smear', [[true, 'On'], [false, 'Off']], () => save.smear, v => { save.smear = view.smear = v; });

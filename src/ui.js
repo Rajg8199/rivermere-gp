@@ -48,7 +48,7 @@ export class UI {
   // How many names there is room for, between the top of the screen and the map. A long list gets lower rows first
   fitTower() {
     const tall = innerHeight, touch = document.body.classList.contains('touching'), n = this.solo ? 0 : this.race.cars.length; if (this.high === tall && this.wasTouch === touch) return; this.high = tall; this.wasTouch = touch;
-    this.rowH = touch ? 19 : n > 14 ? 21 : n > 10 ? 23 : 27; this.shown = Math.min(n, touch ? 8 : Math.max(8, Math.floor((tall - 350) / this.rowH))); const s = $('hud').style; s.setProperty('--n', this.shown); s.setProperty('--h', this.rowH + 'px');
+    this.rowH = touch ? 19 : n > 14 ? 21 : n > 10 ? 23 : 27; this.shown = Math.min(n, touch ? (tall < 430 ? 5 : 8) : Math.max(8, Math.floor((tall - 350) / this.rowH))); const s = $('hud').style; s.setProperty('--n', this.shown); s.setProperty('--h', this.rowH + 'px');
   }
   // the names in order. If they do not all fit, the first three stay, and below them come the cars around the player
   tower(order, me, fill) {

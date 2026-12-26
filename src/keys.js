@@ -1,7 +1,8 @@
 // Choosing your own keys. The rest of the game only knows the standard keys: whatever the player presses is turned into one of those first.
 // No page code in the upper half, so the tests can use it.
+const WIN = /Win/.test(globalThis.navigator?.platform || ''); // Windows asks about its own Shift shortcuts when a Shift key is held or pressed often, so there F does the same
 export const ACTIONS = {
-  gas: ['Accelerate', 'KeyW', 'ArrowUp'], brake: ['Brake and reverse', 'KeyS', 'ArrowDown'], left: ['Steer left', 'KeyA', 'ArrowLeft'], right: ['Steer right', 'KeyD', 'ArrowRight'], boost: ['ERS boost', 'ShiftLeft', 'ShiftRight'], drift: ['Drift', 'Space', null], drs: ['DRS wing', 'KeyE', null], up: ['Gear up', 'KeyX', 'KeyL'],
+  gas: ['Accelerate', 'KeyW', 'ArrowUp'], brake: ['Brake and reverse', 'KeyS', 'ArrowDown'], left: ['Steer left', 'KeyA', 'ArrowLeft'], right: ['Steer right', 'KeyD', 'ArrowRight'], boost: ['ERS boost', 'ShiftLeft', WIN ? 'KeyF' : 'ShiftRight'], drift: ['Drift', 'Space', null], drs: ['DRS wing', 'KeyE', null], up: ['Gear up', 'KeyX', 'KeyL'],
   down: ['Gear down', 'KeyZ', 'KeyK'], pit: ['Pit stop', 'KeyP', null], view: ['Change view', 'KeyC', null], back: ['Look back', 'KeyV', null], reset: ['Back on track', 'KeyR', null], line: ['Racing line', 'KeyG', null], music: ['Music on or off', 'KeyM', null],
 };
 const LOCKED = /^(Escape|Enter|NumpadEnter|Tab|CapsLock|Meta|Control|Alt|Context|OS|F\d|Digit[1-5]$|Fn)/; // the menus, the tyres and the system need these

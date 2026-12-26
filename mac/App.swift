@@ -71,7 +71,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         window.makeFirstResponder(page)
         #if TESTING
         // a test can stay behind everybody else's windows, as large as the screen, so that it is in nobody's way
-        if ProcessInfo.processInfo.environment["RIVERMERE_BACK"] != nil { window.setFrame(NSScreen.main!.visibleFrame, display: true); window.orderBack(nil) } else { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+        // RIVERMERE_SIZE, such as 375x812, gives the page the size of a phone
+        if let size = ProcessInfo.processInfo.environment["RIVERMERE_SIZE"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 { window.styleMask = [.borderless]; window.contentMinSize = NSSize(width: 100, height: 100); window.setContentSize(NSSize(width: size[0], height: size[1])); window.orderBack(nil) }
+        else if ProcessInfo.processInfo.environment["RIVERMERE_BACK"] != nil { window.setFrame(NSScreen.main!.visibleFrame, display: true); window.orderBack(nil) } else { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         page.load(URLRequest(url: URL(string: home.absoluteString + (ProcessInfo.processInfo.environment["RIVERMERE_QUERY"] ?? ""))!))
         rehearse()
         #else
