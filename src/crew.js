@@ -27,7 +27,7 @@ export class Crew {
     // the jack: a long handle on two small wheels, with a fork that goes under the car. The gun: a body, a socket and a grip
     this.jack = mk(tool([[bar([0, 0.1, 0], [0.95, 0.72, 0], 0.022), '#c8ccd0'], [bar([0.95, 0.72, -0.24], [0.95, 0.72, 0.24], 0.02), '#22252a'], [bar([0, 0.09, 0], [-0.62, 0.07, 0], 0.035), '#d23b2a'], [bar([-0.5, 0.075, -0.2], [-0.5, 0.075, 0.2], 0.03), '#d23b2a'], [bar([0, 0.07, -0.16], [0, 0.07, 0.16], 0.07), '#22252a']]), STANDS * 2, steel); this.gun = mk(tool([[bar([0, 0, 0], [0, 0, 0.3], 0.052), '#2b2f35'], [bar([0, 0, -0.1], [0, 0, 0], 0.034), '#c8ccd0'], [bar([0, 0, 0.2], [0, -0.17, 0.23], 0.026), '#c23327']]), STANDS * 4, steel); this.ready = true;
   }
-  clear() { for (const s of this.stands) { s.team = -1; s.on = 0; s.p = null; if (s.wing) s.wing.visible = false; } this.root.visible = false; }
+  clear() { for (const s of this.stands) { s.team = s.wingOf = -1; s.on = 0; s.p = null; if (s.wing) s.wing.visible = false; } this.root.visible = false; }
   // a spare front wing in the colours of the team
   spareWing(s) { if (s.wingOf !== s.team) { s.wingOf = s.team; if (s.wing) this.root.remove(s.wing); const g = s.wing = new THREE.Group(); g.matrixAutoUpdate = false; for (const bit of [1, 2, 4, 8]) { const k = pieceOf(s.team, bit); for (const [geo] of k.meshes) { const m = new THREE.Mesh(geo, k.skin); m.castShadow = m.receiveShadow = true; g.add(m); } } this.root.add(g); } return s.wing; }
   // which boxes need people: the player's first, then whichever stop is closest to the camera
