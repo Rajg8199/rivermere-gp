@@ -4,7 +4,8 @@ export function canvas(w, h, draw) { const c = document.createElement('canvas');
 // A phone has little memory to spare: once a picture is on the graphics chip, the copy it was made from is thrown away.
 // keep: a picture that is painted again later. After the browser has taken the graphics chip away and given it back, such a page has to start again, see view.js
 export const LEAN = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-export const once = t => { if (LEAN) t.onUpdate = () => { t.onUpdate = null; const c = t.image; if (c?.getContext) c.width = c.height = 0; }; return t; };
+// A tiny copy stays, so that its colours can still be asked for, see turf.js
+export const once = t => { if (LEAN) t.onUpdate = () => { const c = t.image; if (!c?.getContext) return; t.image = canvas(16, 16, g => g.drawImage(c, 0, 0, 16, 16)); c.width = c.height = 0; t.onUpdate = () => console.warn('A picture that was let go is wanted again', c, t.name); }; return t; };
 export function texture(w, h, draw, o = {}) {
   const t = new THREE.CanvasTexture(canvas(w, h, draw)); t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   t.anisotropy = 8; if (!o.data) t.colorSpace = THREE.SRGBColorSpace; return o.keep ? t : once(t);
