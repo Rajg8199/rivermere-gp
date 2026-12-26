@@ -94,8 +94,10 @@ Play 'again' 'win/again.js' @{ CRASH = '1' }
 $first = Start-Process $game -PassThru
 $null = $first.Handle
 $null = Until { (Get-Process -Id $first.Id -ErrorAction SilentlyContinue).MainWindowTitle } 30
-Start-Sleep 12
-Photo 'window'
+Start-Sleep 3
+Photo 'window-1'
+Start-Sleep 45
+Photo 'window-2'
 Check 'it runs like any other program' (-not $first.HasExited)
 $second = Start-Process $game -PassThru
 $null = $second.Handle

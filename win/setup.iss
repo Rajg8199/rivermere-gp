@@ -35,8 +35,9 @@ Compression=lzma2/max
 SolidCompression=yes
 ; dark, like the game
 WizardStyle=modern dark windows11 hidebevels includetitlebar
-WizardImageFile=installer\side.png
-WizardSmallImageFile=installer\mark.png
+; one picture for each size of screen: Setup would make a single one smaller by leaving out points
+WizardImageFile=installer\side-*.png
+WizardSmallImageFile=installer\mark-*.png
 WizardImageBackColor=#07080a
 WizardBackColor=#0d0f12
 SetupIconFile=icon.ico
@@ -45,6 +46,7 @@ SetupIconFile=icon.ico
 SetupWindowTitle=%1
 WelcomeLabel1={#Game}
 WelcomeLabel2=Five circuits, up to 19 rivals, and a garage where you build your own car.%n%nIt takes a few seconds, needs no administrator, and also works without the internet.
+ClickNext=Press Install, and off you go.
 WizardInstalling=On the way to the grid
 InstallingLabel=This only takes a moment.
 FinishedHeadingLabel=Ready to race

@@ -4,8 +4,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, s) => 
 const out = [], check = (name, good, note = '') => { out.push(`${good ? 'ok  ' : 'FAIL'} ${name}${note === '' ? '' : `  (${note})`}`); console.log(out.at(-1)); }, clock = () => (performance.now() / 1000).toFixed(1) + ' s';
 check('the page has the address that saved progress belongs to', location.origin === 'https://rivermere-gp.example', location.href);
 check('the game opens', await until(() => window.GP && $('load').hidden && !GP.busy, 500), `${clock()}, ${$('loadT').textContent}`); if (!window.GP) throw new Error(out.join('\n'));
-if ($('plain')?.open) $('plain').close(); const x = GP.view.r.getContext(), info = x.getExtension('WEBGL_debug_renderer_info'); out.push(`     graphics: ${info ? x.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'}, detail ${GP.view.q}`);
-check('it knows that it runs inside an app', !!window.webkit?.messageHandlers?.rivermere); check('the sound may begin by itself', GP.snd.ac?.state === 'running', GP.snd.ac?.state); ask('shot:menu'); ask('state');
+// waking the sound is the last thing the game does while it opens, and only inside an app
+check('the sound begins by itself', await until(() => GP.snd.ac?.state === 'running', 300), `${GP.snd.ac?.state || 'nothing there'}, ${clock()}`);
+if ($('plain')?.open) { ask('shot:slow'); await wait(3000); out.push(`     it says: ${$('plain').querySelector('p').textContent}`); $('plainOk').click(); check('the word about slow graphics can be put away', !$('plain').open); } const x = GP.view.r.getContext(), info = x.getExtension('WEBGL_debug_renderer_info'); out.push(`     graphics: ${info ? x.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown'}, detail ${GP.view.q}`);
+check('it knows that it runs inside an app', !!window.webkit?.messageHandlers?.rivermere); await wait(1500); ask('shot:menu'); ask('state');
 // progress survives: this page writes, the second run of this test reads
 const before = localStorage.getItem('rivermere-test'); localStorage.setItem('rivermere-test', String(Date.now())); out.push(`     progress from an earlier start: ${before ? 'there' : 'none yet'}`);
 const size = () => `${innerWidth}x${innerHeight}`, small = size(); ask('key:{F11}'); const grew = await until(() => size() !== small, 12); check('F11 fills the whole screen', grew && innerWidth >= screen.width && innerHeight >= screen.height, `${small}, then ${size()} on ${screen.width}x${screen.height}`); ask('state'); await wait(900);
