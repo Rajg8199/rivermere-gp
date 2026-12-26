@@ -106,7 +106,7 @@ async function boot() {
   const behind = async work => { if (busy) return; busy = waiting = true; let up = null; try { await work((text, now) => up ||= (veil(menu.plan, text), sleep(now ? 30 : 460))); } finally { busy = waiting = false; if (up) veil(null); } };
   const launch = (...how) => sudden ? session(...how) : behind(async front => {
     const began = performance.now();
-    wake(); const p = menu.plan, F = fieldOf(p.cars, p.team), all = F.length * 7; if (ready(F)) { await front('Building the cars'); for (let n = 1, t = performance.now(); ready(F); n++) if (performance.now() - t > 24) { bar(0.25 * Math.min(1, n / all)); await breathe(); t = performance.now(); } }
+    wake(); const p = menu.plan, F = fieldOf(p.cars, p.team); if (ready(F)) { await front('Building the cars'); for (let n = 1, t = performance.now(); ready(F); n++) if (performance.now() - t > 24) { bar(0.25 * (1 - Math.exp(-n / F.length / 6))); await breathe(); t = performance.now(); } }
     session(...how); pose(0); if (await view.warm(false, () => front('To the grid'), patient(0.25, 0.94))) bar(0.96); await suit(0.018);
     notes.grid(performance.now() - began, menu.plan);
   });

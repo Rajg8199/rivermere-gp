@@ -126,9 +126,10 @@ export class Shade {
     } return this;
   }
   // writes the light that reaches each point into the fourth colour channel. swift: a third quicker, for shapes whose points do not lie exactly on the borders between cubes, where rounding decides (cars; not crates and hulls that are measured in whole cubes)
-  bake(g, { reach = 0.6, floor = 0.8, dx = 0, dy = 0, dz = 0, swift = false } = {}) {
+  // from, to: only these points, for doing it bit by bit
+  bake(g, { reach = 0.6, floor = 0.8, dx = 0, dy = 0, dz = 0, swift = false, from = 0, to = g.attributes.position.count } = {}) {
     const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, [nx, ny, nz] = this.n, [wx, wy] = this.w, [mx, my, mz] = this.min, q = this.cell, r = 1 / q, A = this.a, D = this.dirs, rays = D.length, R = EDGE - reach / q - 1, O = (EDGE * wy + EDGE) * wx + EDGE;
-    for (let i = 0, n = P.length / 3; i < n; i++) {
+    for (let i = from; i < to; i++) {
       const a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2], s = c < 0 ? -1 : 1, k = -1 / (s + c), e = a * b * k, t0 = 1 + s * a * a * k, t1 = s * e, t2 = -s * a, b1 = s + b * b * k, X = P[i * 3] + dx + a * q * 1.8, Y = P[i * 3 + 1] + dy + b * q * 1.8, Z = P[i * 3 + 2] + dz + c * q * 1.8, X1 = (X - mx) * r + EDGE, Y1 = (Y - my) * r + EDGE, Z1 = (Z - mz) * r + EDGE;
       const near = swift && Math.min(X1, Y1, Z1) > EDGE - R && X1 < nx + EDGE + R && Y1 < ny + EDGE + R && Z1 < nz + EDGE + R; let sum = 0; // near enough that no look can leave the border
       for (let d = 0; d < rays; d += 3) {
