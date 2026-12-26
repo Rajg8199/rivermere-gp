@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { buildWorld } from './world.js';
+import { worldSteps } from './world.js';
 import { Atmosphere, SUN, W } from './sky.js';
 import { Falling, Grab } from './weather.js';
 import { Finish } from './finish.js';
-import { carMaterials, sharpen, CarView, GhostView, Wheels, FX, RX, WR } from './carmodel.js';
+import { carMaterialSteps, sharpen, CarView, GhostView, Wheels, FX, RX, WR } from './carmodel.js';
 import { Particles, Skids } from './fx.js';
 import { Spray, Smoke, SprayPass, lift, soaked } from './spray.js';
 import { CameraRig } from './cameras.js';
@@ -27,13 +27,17 @@ const FINE = { ultra: [2, 9, 900], high: [1.2, 9, 720], medium: [1, 1.5, 600], l
 const V3 = THREE.Vector3, spd0 = c => Math.min(60, c.v || 0);
 
 export class View {
-  constructor(canvas, T, font) {
+  // the graphics chip and an empty scene; everything else comes in small steps, see build
+  constructor(canvas, font) {
     this.font = font; canvas.addEventListener('webglcontextlost', () => this.gone?.()); /* main.js begins the game again */ this.pace = new Pace(); this.lines = 0; this.smear = true; /* the edges of the picture blur a little at speed */ const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.0; // the finishing pass develops the picture
-    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000);
-    this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches || this.chipless); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
-    carMaterials(font); this.wheels = new Wheels(this.scene, Math.max(...GRIDS)); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); this.debris = new Debris(this.scene); this.crew = new Crew(this.scene, this.wheels); this.mirrors = new Mirrors(); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
-    this.views = []; const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); this.time = 0; this.setTrack(T);
+    this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000); this.views = []; this.time = 0;
+  }
+  // cars, circuit and all the stages between the scene and the screen. After each step the browser may breathe, so that the loading screen keeps moving
+  *build(T) {
+    const r = this.r, font = this.font; this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches || this.chipless); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 }; yield;
+    yield* carMaterialSteps(font); yield; this.wheels = new Wheels(this.scene, Math.max(...GRIDS)); yield; this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); yield; this.debris = new Debris(this.scene); this.crew = new Crew(this.scene, this.wheels); this.mirrors = new Mirrors(); this.ghost = new GhostView(); this.scene.add(this.ghost.root); yield;
+    const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); yield* this.setTrack(T); yield;
     // bright light needs more than eight bits a colour. Eleven are enough, and cost half the work of sixteen when the edges are smoothed; older machines that cannot do it get sixteen
     const gl = r.getContext(), lean = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || [])].includes(4), rt = new THREE.WebGLRenderTarget(4, 4, { ...(lean ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.renderTarget1.samples = 0; this.comp.renderTarget1.depthBuffer = false;
     const main = () => this.comp.renderTarget2; this.comp.addPass(this.stage = new RenderPass(this.scene, this.cam)); this.mist = new SprayPass(this.spray, this, main); this.comp.addPass(this.mist); this.haze = new SprayPass(this.smoke, this, main, true); this.comp.addPass(this.haze); this.grab = new Grab(this.cam, main); this.comp.addPass(this.grab); this.blur = new LensBlur(this.cam, main); this.comp.addPass(this.blur);
@@ -73,7 +77,7 @@ export class View {
     const w = innerWidth || 1, h = innerHeight || 1, side = Math.min(w, h), own = devicePixelRatio || 1, out = this.lines ? this.lines / side : Math.min(own, 2160 / side), key = [this.q, this.lines, this.pace.on, out.toFixed(3), w, h].join();
     if (key !== this.key) { this.key = key; const [begin, most, least] = FINE[this.q], top = this.pace.on ? Math.min(1, most / out) : 1, start = this.pace.on ? Math.min(top, begin / out * (this.lines > 1100 ? 1.2 : 1)) : 1; this.pace.set(clamp(least / (out * side), 0.4, start), top, start); }
     const pr = this.fine = out * this.pace.k, aa = this.q === 'low' || pr * side > 1500 ? 2 : 4, t = this.comp.renderTarget2; if (t.samples !== aa) { t.samples = aa; t.dispose(); } /* on a Retina screen a picture that has to be drawn small is handed over at a middling size. The largest size would take three thousandths of a second more and show no more */ const shown = this.lines || !this.pace.on ? out : this.q === 'low' ? Math.min(out, pr) : Math.min(out, Math.max(1, pr * 1.5)); /* at the lowest level the browser enlarges it, which takes the chip half as long as doing it well */ if (this.r.getPixelRatio() !== shown) this.r.setPixelRatio(shown); this.r.setSize(w, h, false); this.finish.window(this.r.domElement.width, this.r.domElement.height); this.px = h * pr; this.comp.setPixelRatio(pr); this.comp.setSize(w, h); this.cam.aspect = w / h; this.lens.uniforms.asp.value = w / h; this.cam.updateProjectionMatrix(); this.parts.mat.uniforms.h.value = h * pr * 0.9; }
-  setTrack(T) { this.world?.dispose(); this.T = T; this.atm.mid = ['x', 'z'].map(k => (Math.min(...T[k]) + Math.max(...T[k])) / 2); this.world = buildWorld(this.scene, T, this.font); if (this.rig) this.rig.track(T); else this.rig = new CameraRig(T); this.primed = false; if (this.look) { const [a, b] = this.look; this.look = null; this.setLook(a, b); } }
+  *setTrack(T) { this.world?.dispose(); this.T = T; this.atm.mid = ['x', 'z'].map(k => (Math.min(...T[k]) + Math.max(...T[k])) / 2); this.world = yield* worldSteps(this.scene, T, this.font); yield; if (this.rig) this.rig.track(T); else this.rig = new CameraRig(T); this.primed = false; if (this.look) { const [a, b] = this.look; this.look = null; this.setLook(a, b); } }
   // time: day | sunset | night, sky: dry | mixed | rain | snow
   setLook(time, sky) { const k = [time, sky]; if (this.look?.join() === k.join()) return; this.look = k; this.atm.set(time, sky, this.T.def.theme); this.world.mood(time, sky); this.grade(time, sky); this.mirror(); }
   // the colour of the film stock for each time of day: contrast, strength of colour, and the tint of shadows and highlights

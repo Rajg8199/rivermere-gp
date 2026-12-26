@@ -87,12 +87,14 @@ export function repaint(team) {
 }
 // makes one missing piece of a team's car, and says whether there was one: the menu calls this now and then, so that a big grid does not have to be built all at once
 export function ready(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { carGeo(t, k); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
-export function carMaterials(font) {
-  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); shared.led = led();
-  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()];
+// what all cars share, in small steps, see worldSteps in world.js
+export function* carMaterialSteps(font) {
+  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
+  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()]; yield; carGeo(0, 'mid'); yield;
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
   return shared;
 }
+export const carMaterials = font => { for (const g = carMaterialSteps(font); ;) { const r = g.next(); if (r.done) return r.value; } };
 // the soft shadow under a car, stretched to fit another one
 export const shadowUnder = (x, z) => { const m = new THREE.Mesh(shared.blobG, shared.blob); m.scale.set(x, 1, z); m.renderOrder = 2; return m; };
 export const helmetOf = team => [new THREE.SphereGeometry(0.145, 28, 20).scale(1.14, 1, 0.96).rotateY(0.4), helmetSkin(team)];
@@ -158,7 +160,7 @@ export class Wheels {
   end() { for (const a of this.axles) { for (const o of a.tyre) { o.geometry.attributes.print.needsUpdate = o.geometry.attributes.look.needsUpdate = true; } a.glow.instanceColor.needsUpdate = true; } for (const o of this.all) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } }
 }
 // the glowing face of the brake disc, seen through the wheel from both sides
-const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex(g.ix); return b; };
+const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex([...g.ix]); return b; };
 
 // A complete car as an ordinary scene graph with named parts, nose along +Z as glTF expects.
 export function carScene(team, compound = 'medium') {
