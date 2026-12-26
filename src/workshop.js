@@ -56,9 +56,11 @@ export function setupWorkshop(o) {
   const fill = () => { const c = ca(); $('shL').hidden = $('shR').hidden = !c; $('shNew').hidden = !!c; if (!c) return; if (at !== UP && !trial()) own(); panel(); state(); reveal(); };
   const open = () => { on = true; $('pane-garage').insertBefore(spin, $('shR')); own0(); fill(); if (ca()) setTimeout(() => { if (on) face(); }); }, own0 = () => { if (ca()) own(); };
   const leave = () => { if (!on) return; putAway(); on = false; clearTimeout(due); due = 0; home.insertBefore(spin, home.querySelector('.side.r')); };
+  // a race begins: what was only being looked at stays behind
+  const rest = () => { if (!on || !trial()) return; putAway(); fill(); };
   $('shB').onclick = act; $('shP').onclick = () => { putAway(); state(); o.paint(); }; $('shD').onclick = () => { putAway(); o.drive(); }; $('shGo').onclick = () => o.found(); for (const id of ['team', 'hq']) $(id).addEventListener('close', () => { if (on) { own0(); fill(); } });
   // Enter would start a race from here. On an accessory it does what the button says, on a group it moves on to its choices
   $('pane-garage').addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches('input')) return; e.preventDefault(); if (e.target.name === 'shG') (at === UP ? $('shU').querySelector('button') : $('shC').querySelector('input:checked'))?.focus(); else act(); });
-  return { open, leave, fill };
+  return { open, leave, fill, rest };
 }
 export { GEAR, KINDS, PARTS };
