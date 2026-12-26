@@ -5,6 +5,7 @@ import { clamp } from './spec.js';
 import { seg } from './menu.js';
 import { $, num } from './ui.js';
 import { setupKeys, bindings, keyName } from './keys.js';
+import { report } from './report.js';
 export const SOUND = { engine: 'v6', tone: 0, eng: 0.7, tunes: 0.7, fx: 0.7, amb: 0.7, style: 'auto' };
 export const pieceFor = save => save.style === 'auto' ? SUITS[save.track] || 'dnb' : save.style; // 'auto': every circuit has its own piece
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,7 +26,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   pickS('steady', 'steady', [[true, 'On'], [false, 'Off']], () => save.steady, v => { save.steady = v; picture(); });
   pickS('smear', 'smear', [[true, 'On'], [false, 'Off']], () => save.smear, v => { save.smear = view.smear = v; });
   pickS('mirrors', 'mirrors', [[true, 'On'], [false, 'Off']], () => save.mirrors, v => { save.mirrors = view.mirrors.on = v; });
-  $('sLook').onclick = () => { $('set').close(); gfxPick(); sayLook(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
+  $('sLook').onclick = () => { $('set').close(); gfxPick(); sayLook(); report.panel(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
   pickS('cine', 'cine', [[true, 'On'], [false, 'Off']], () => save.cine, v => { save.cine = v; });
   pickS('scSet', 'sc', [[true, 'On'], [false, 'Off']], () => save.safety, v => { save.safety = v; });
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });

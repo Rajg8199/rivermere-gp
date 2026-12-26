@@ -1,3 +1,4 @@
+import { report as notes } from './report.js';
 import { buildTrack } from './track.js';
 import { layout, TRACKS } from './tracks.js';
 import { Race, rivalTimes, autopilot } from './race.js';
@@ -50,10 +51,13 @@ async function boot() {
   let waiting = false, sudden = false, suited = ''; // waiting: the loading screen is in front, so nothing moves and nothing is drawn. sudden: for tests, races begin without any preparation
   // the bar of the loading screen and the words beside it. What takes a while says why
   const bar = (k, text) => { $('loadB').style.transform = `scaleX(${k})`; if (text) $('loadT').textContent = text; }, patient = (from, to) => { const t0 = performance.now(); return k => bar(from + (to - from) * k, performance.now() - t0 > 2500 ? 'Preparing the graphics. The next visit is quicker' : ''); };
+  // works through a list of small steps and lets the browser breathe every now and then, so that the loading screen keeps moving. tell: roughly how far it is, from 0 to 1
+  const walk = async (steps, tell) => { let t = performance.now(), n = 0; for (;;) { const r = steps.next(); if (r.done) return r.value; n++; if (performance.now() - t > 24) { tell(1 - Math.exp(-n / 220)); await breathe(); t = performance.now(); } } };
   let shown = 0; const step = async (text, k) => { bar(k, text); if (performance.now() - shown < 60) return; await sleep(16); shown = performance.now(); }; // lets the screen catch up, but not after every tiny step
   register(save.career); const p0 = plan(save); cover(p0); await Promise.all(['800 40px', 'italic 850 40px'].map(f => document.fonts.load(`${f} "Archivo Variable"`))).catch(() => {}); await step('Laying the tarmac', 0.1); if (!ENGINES[save.engine]) save.engine = SOUND.engine; if (save.style !== 'auto' && !STYLES[save.style]) save.style = SOUND.style;
   let T = buildTrack(layout(p0.track, p0.reverse)), built = p0.track + !!p0.reverse, view; const snd = new Sound(), music = new Music(), pv = new Preview(T, snd); snd.type = save.engine; snd.sky.theme = T.def.theme; music.style = pieceFor(save);
-  await step('Planting the trees', 0.2); try { view = new View($('gl'), T, FONT); } catch (e) { console.error(e); $('loadT').textContent = document.createElement('canvas').getContext('webgl2') ? 'The circuit could not be built. Reload the page to try again.' : 'This browser could not start WebGL. Try turning on hardware acceleration.'; return; }
+  await step('Planting the trees', 0.12); try { view = new View($('gl'), FONT); await walk(view.build(T), k => bar(0.12 + 0.2 * k)); } catch (e) { console.error(e); $('loadT').textContent = document.createElement('canvas').getContext('webgl2') ? 'The circuit could not be built. Reload the page to try again.' : 'This browser could not start WebGL. Try turning on hardware acceleration.'; return; }
+  notes.watch(view, save);
   // The graphics chip can be taken away from a page: by Windows, when it was kept busy for too long, and by any system when its driver is renewed. The picture is gone then, so the game begins again by itself, with less detail when it was to blame
   const hurt = save.hurt && Date.now() - save.hurt.t < 9e5 ? save.hurt.n : 0; view.gone = () => { waiting = true; const n = hurt + 1, L = $('load'); save.hurt = { n, t: Date.now() }; store(); L.hidden = false; L.classList.remove('gone'); bar(0, n < 4 ? 'The graphics were reset. Starting again' : 'The graphics driver keeps stopping. Please update it, or try another browser'); if (n < 4) setTimeout(() => location.reload(), 1600); };
   const wish = () => save.picked && !hurt ? save.gfx : hurt > 1 || view.chipless ? 'low' : hurt && save.gfx !== 'low' ? 'medium' : save.gfx; view.quality(wish(), save.lines, save.steady); view.smear = save.smear; view.mirrors.on = save.mirrors; await step('Painting the sky', 0.32); await view.open(p0.time, p0.sky, patient(0.32, 0.45)); await step('Warming the engines', 0.45); { let k = 0; for (const _ of snd.prepare()) await step('Warming the engines', 0.45 + 0.2 * Math.min(1, ++k / 30)); }
@@ -90,7 +94,7 @@ async function boot() {
   // ---- menu: the garage, or a flight round the chosen circuit in the chosen weather
   const show = () => { const p = menu.plan, r = new Race(T, { mode: 'show', team: p.team, tyre: p.tyre, sky: p.sky }); r.sky.preview(); setCars(r); }, veil = (p, text) => { const L = $('load'); if (p) { cover(p); bar(0.02, text || `Opening ${nameOf(p)}`); L.hidden = false; void L.offsetWidth; L.classList.remove('gone'); } else { bar(1); L.classList.add('gone'); setTimeout(() => { if (L.classList.contains('gone')) L.hidden = true; }, 460); } };
   const change = async () => {
-    if (busy) return; busy = true; try { for (let p = menu.plan; p.track + !!p.reverse !== built; p = menu.plan) { waiting = true; veil(p); await sleep(460); panels.quiet(); T = buildTrack(layout(p.track, p.reverse)); bar(0.15); await breathe(); view.setTrack(T); bar(0.4); await breathe(); ui.setTrack(T); pv.T = T; rig.tour = undefined; built = p.track + !!p.reverse; view.setLook(p.time, p.sky); show(); pose(0); await view.warm(false, undefined, patient(0.45, 0.97)); } } finally { busy = waiting = false; if (!$('load').classList.contains('gone')) veil(null); }
+    if (busy) return; busy = true; try { for (let p = menu.plan; p.track + !!p.reverse !== built; p = menu.plan) { waiting = true; veil(p); await sleep(460); panels.quiet(); T = buildTrack(layout(p.track, p.reverse)); bar(0.06); await breathe(); await walk(view.setTrack(T), k => bar(0.06 + 0.34 * k)); bar(0.4); await breathe(); ui.setTrack(T); pv.T = T; rig.tour = undefined; built = p.track + !!p.reverse; view.setLook(p.time, p.sky); show(); pose(0); await view.warm(false, undefined, patient(0.45, 0.97)); } } finally { const up = waiting; busy = waiting = false; if (up) veil(null); /* only the loading screen that was put up here: the one at the very start stays until the garage is ready */ }
     const p = menu.plan; view.setLook(p.time, p.sky); if (state === 'menu' && (race.me.team !== p.team || race.me.tyre.c !== p.tyre || race.sky.kind !== p.sky)) show(); dress(); menu.facts(T); menu.level(); clearTimeout(tuneT); tuneT = setTimeout(() => music.choose(pieceFor(save)), 900); // the circuit's own piece, once the choice has settled
   }; let tuneT = 0;
   const home = () => { for (const d of ['pause', 'set', 'look', 'sound']) $(d).close(); panels.quiet(); show(); menu.fill(); feel('menu'); go('menu'); change(); };
@@ -101,8 +105,10 @@ async function boot() {
   let suitedAt = 0; const suit = async goal => { const id = [built, view.look, menu.plan.cars, save.gfx, save.lines, save.picked, innerWidth, innerHeight, state === 'menu'].join(); if (!save.steady || (id === suited && (view.q === wish() || performance.now() - suitedAt < 18e4))) return; suited = id; suitedAt = performance.now(); if (view.q !== wish()) view.quality(wish(), save.lines, save.steady); /* every place is measured afresh, from the level that is wished for */ await view.fit(() => draw(0), goal, save.picked); };
   const behind = async work => { if (busy) return; busy = waiting = true; let up = null; try { await work((text, now) => up ||= (veil(menu.plan, text), sleep(now ? 30 : 460))); } finally { busy = waiting = false; if (up) veil(null); } };
   const launch = (...how) => sudden ? session(...how) : behind(async front => {
-    wake(); const p = menu.plan, F = fieldOf(p.cars, p.team), all = F.length * 4; if (ready(F)) { await front('Building the cars'); for (let n = 1; ready(F); n++) { bar(0.25 * Math.min(1, n / all)); await breathe(); } }
+    const began = performance.now();
+    wake(); const p = menu.plan, F = fieldOf(p.cars, p.team); if (ready(F)) { await front('Building the cars'); for (let n = 1, t = performance.now(); ready(F); n++) if (performance.now() - t > 24) { bar(0.25 * (1 - Math.exp(-n / F.length / 6))); await breathe(); t = performance.now(); } }
     session(...how); pose(0); if (await view.warm(false, () => front('To the grid'), patient(0.25, 0.94))) bar(0.96); await suit(0.018);
+    notes.grid(performance.now() - began, menu.plan);
   });
   // the circuit is looked at in the menu, perhaps for the first time
   const scout = () => behind(async front => { pose(0); if (await view.warm(false, front, patient(0.2, 0.94))) await suit(0.024); });
@@ -277,6 +283,7 @@ async function boot() {
   const draw = dt => { pose(dt); if (indoors()) { if (album.length && dt) develop(); else if (!busy) ahead(dt); view.indoors(dt); } else view.draw(dt); };
   const frame = now => {
     requestAnimationFrame(frame); if (waiting) { last = now; return; } const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; inp.poll(); keys(); advance(dt); draw(state === 'pause' || state === 'photo' ? 0 : dt);
+    if (state === 'play' && !document.hidden) notes.frame(real);
     frames++; fpsT += real; if (fpsT > 2.5) { api.fps = frames / fpsT; frames = fpsT = 0; } if ((state === 'play' || state === 'ending') && !document.hidden && (!args.has('debug') || api.steady)) { view.pace.soft = music.busy ? 0.8 * view.pace.begin : 0; view.keep(real); relief(real); }
   };
   // for tests: ?debug=1 opens the game's controls to the browser console

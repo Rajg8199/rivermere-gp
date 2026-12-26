@@ -45,11 +45,19 @@ const shared = {};
 // the shape of each team's car at one level of detail, built the first time it is needed
 const LEVEL = { show: 1, near: 0.6, mid: 0.34, far: 0.17 }, PARTS = ['near', 'mid', 'far'];
 const plain = (kit, shade) => kit.build(shade);
-export function carGeo(team, level) {
-  const k = team + level; if (shared.geo[k]) return shared.geo[k]; const q = LEVEL[level], { body, flap } = shape(team, q), b = plain(body), f = plain(flap), out = { body: b, flap: f };
-  if (q > 0.3) { const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); S.bake(b); S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2] }); if (level === 'near') { const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1] }); } } else soften(b);
-  for (const g of [b, f]) g.computeBoundingSphere(); return shared.geo[k] = out;
+const BIT = 5000; // so many points are shaded in one step
+function* carSteps(team, level) {
+  const q = LEVEL[level], { body, flap } = shape(team, q); yield; const b = plain(body), f = plain(flap); yield;
+  if (q > 0.3) {
+    const S = new Shade([-2.4, 0, -1.05], [3.05, 1.25, 1.05], q > 0.5 ? 0.028 : 0.034).fill(b).fill(f, ...FLAP); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) S.fill(wheelBlock(w), x, WR, s * z); yield;
+    for (let n = b.attributes.position.count, from = 0; from < n; from += BIT) { S.bake(b, { swift: true, from, to: Math.min(n, from + BIT) }); yield; } S.bake(f, { dx: FLAP[0], dy: FLAP[1], dz: FLAP[2], swift: true });
+    if (level === 'near') { yield; const d = driverGeo(team); S.fill(d.driver); S.bake(d.driver, { swift: true }); S.bake(d.wheel, { dx: HANDS[0], dy: HANDS[1], swift: true }); }
+  } else soften(b);
+  for (const g of [b, f]) g.computeBoundingSphere(); return { body: b, flap: f };
 }
+// makes one piece of a shape, and says whether it is finished. making: the ones that have been begun
+const advance = k => { const g = shared.making[k[0]] ||= carSteps(k[1], k[2]), r = g.next(); if (r.done) { shared.geo[k[0]] = r.value; delete shared.making[k[0]]; } return r.done; };
+export function carGeo(team, level) { const k = team + level; if (!shared.geo[k]) while (!advance([k, team, level])); return shared.geo[k]; }
 // the same shell with some parts missing: it keeps all its points and leaves out the triangles that belong to those parts
 const tags = g => g.userData.tags ||= (() => { const P = g.attributes.position.array, I = g.index.array, t = new Uint16Array(I.length / 3); for (let i = 0; i < t.length; i++) { const [a, b, c] = [I[i * 3] * 3, I[i * 3 + 1] * 3, I[i * 3 + 2] * 3]; t[i] = partAt((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3); } return t; })();
 const sift = (g, keep) => { const T = tags(g), I = g.index.array, o = []; for (let i = 0; i < T.length; i++) if (keep(T[i])) o.push(I[i * 3], I[i * 3 + 1], I[i * 3 + 2]); const n = new THREE.BufferGeometry(); for (const k in g.attributes) n.setAttribute(k, g.attributes[k]); n.setIndex(new THREE.BufferAttribute(new I.constructor(o), 1)); n.boundingSphere = g.boundingSphere?.clone() || null; return n; };
@@ -79,20 +87,24 @@ export function refit(team, kinds) {
   const m = shared.skins[team], h = shared.helmets[team], any = l => kinds.some(k => l.includes(k)); if (m && any(['finish'])) finishAs(m, TEAMS[team].look?.finish); if (m && any(['decal'])) { m.map.dispose(); m.map = paintOf(team, m.userData.size); } if (h && any(['helmet'])) { h.map.dispose(); h.map = helmet(TEAMS[team]); }
   if (any(DRIVER) && shared.driver[team]) { for (const g of Object.values(shared.driver[team])) g.dispose(); delete shared.driver[team]; } if (any(BODY)) unbuild(team); if (any(['rims'])) unrim(team);
 }
-const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
+const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const k of Object.keys(shared.making)) if (mine.test(k)) delete shared.making[k]; for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
 const unrim = team => { for (const w of shared.sets) for (const a of w.axles) { for (const o of a.rim[team] || []) { w.scene.remove(o); o.geometry.dispose(); o.dispose(); } delete a.rim[team]; } };
 // a team has new colours: its paint, helmet, rims and coloured parts are made again when they are next needed
 export function repaint(team) {
   refit(team, ['decal', 'finish', 'rims', ...BODY, ...DRIVER]);
 }
-// makes one missing piece of a team's car, and says whether there was one: the menu calls this now and then, so that a big grid does not have to be built all at once
-export function ready(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { carGeo(t, k); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
-export function carMaterials(font) {
-  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); shared.led = led();
-  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()];
+// makes the next missing piece of a team's car, and says whether there was one
+function piece(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { advance([t + k, t, k]); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
+// works on the missing pieces for a hundredth of a second, and says whether there was anything to do: the menu calls this now and then, so that a big grid does not have to be built all at once
+export function ready(teams) { const t = performance.now(); let some = false; while (piece(teams)) { some = true; if (performance.now() - t > 10) break; } return some; }
+// what all cars share, in small steps, see worldSteps in world.js
+export function* carMaterialSteps(font) {
+  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.making = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
+  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()]; yield; carGeo(0, 'mid'); yield;
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
   return shared;
 }
+export const carMaterials = font => { for (const g = carMaterialSteps(font); ;) { const r = g.next(); if (r.done) return r.value; } };
 // the soft shadow under a car, stretched to fit another one
 export const shadowUnder = (x, z) => { const m = new THREE.Mesh(shared.blobG, shared.blob); m.scale.set(x, 1, z); m.renderOrder = 2; return m; };
 export const helmetOf = team => [new THREE.SphereGeometry(0.145, 28, 20).scale(1.14, 1, 0.96).rotateY(0.4), helmetSkin(team)];
@@ -158,7 +170,7 @@ export class Wheels {
   end() { for (const a of this.axles) { for (const o of a.tyre) { o.geometry.attributes.print.needsUpdate = o.geometry.attributes.look.needsUpdate = true; } a.glow.instanceColor.needsUpdate = true; } for (const o of this.all) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } }
 }
 // the glowing face of the brake disc, seen through the wheel from both sides
-const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex(g.ix); return b; };
+const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex([...g.ix]); return b; };
 
 // A complete car as an ordinary scene graph with named parts, nose along +Z as glTF expects.
 export function carScene(team, compound = 'medium') {
