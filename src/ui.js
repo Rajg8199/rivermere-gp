@@ -94,7 +94,7 @@ export class UI {
     const txt = c.pit?.phase === 'stop' ? `Stopped ${(c.pit.total - c.pit.t).toFixed(1)} s, ${c.pit.t > c.pit.total - (c.pit.pen || 0) ? `serving ${c.pit.pen} s penalty` : `fitting ${TYRES[c.nextTyre].name.toLowerCase()}`}` : c.pit ? 'Pit lane limiter on' : c.wantPit ? `Pit this lap for ${TYRES[c.nextTyre].name.toLowerCase()}. ${this.keysOf.pit}` : ''; this.hide('pit', !txt); if (txt) this.set('pit', txt);
   }
   often1(r, c) { // alone on the circuit
-    this.cls('posD', ''); const d = c.drift; if (r.mode === 'drift') { this.set('lapN', 'Drift challenge'); this.set('posD', d?.best ? `Best drift ${num(d.best)}` : this.sayDrift); } else { this.set('lapN', c.total < 0 ? 'Out lap' : `Lap ${r.lapOf(c) + 1}`); this.set('posD', r.ghost ? `${r.foe ? r.foe + ' did' : 'Chasing'} ${fmt(r.ghost.time)}` : 'Set the first time'); }
+    this.cls('posD', ''); const d = c.drift; if (r.mode === 'drift') { this.set('lapN', 'Drift challenge'); this.set('posD', d?.best ? `Best drift ${num(d.best)}` : document.body.classList.contains('touching') ? 'Hold Drift and steer' : this.sayDrift); } else { this.set('lapN', c.total < 0 ? 'Out lap' : `Lap ${r.lapOf(c) + 1}`); this.set('posD', r.ghost ? `${r.foe ? r.foe + ' did' : 'Chasing'} ${fmt(r.ghost.time)}` : 'Set the first time'); }
   }
   goal(r, c, g) { // the clock that matters in an elimination or a drift challenge
     if (r.mode === 'drift') { const t = Math.ceil(r.left); this.set('gL', 'Time left'); this.set('gV', `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`); this.set('gS', `${num(c.drift?.total || 0)} points`); this.cls('goal', t <= 10 ? 'hot' : ''); return; }
