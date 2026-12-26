@@ -1,6 +1,6 @@
 import { TEAMS } from './spec.js';
 import { CALENDAR } from './modes.js';
-import { PARTS, STEPS, MATES, PAINTS, COLOURS, PRIZES, BONUS, carOf, price, buy, hire, found, register, teamTable, goalOf, cleanName } from './career.js';
+import { PARTS, STEPS, MATES, PAINTS, COLOURS, PRIZES, BONUS, carOf, stepOf, price, buy, hire, found, register, teamTable, goalOf, cleanName } from './career.js';
 import { seg, eventName } from './menu.js';
 import { $, badge, ord } from './ui.js';
 // The team's headquarters, where the prize money is spent, and the form in which a team gets its name and its colours.
@@ -12,7 +12,7 @@ export const reportLines = (last, ca) => last.lines.map(([k, n, v, out]) => [{ y
 export function setupHQ(o) {
   const { save, store } = o; let draft = null, fresh = false, due = 0;
   const parts = () => $('hqP').replaceChildren(...Object.entries(PARTS).map(([k, p]) => {
-    const ca = save.career, n = ca.parts[k], cost = price(ca, k), li = el('li'), nm = el('div'), pips = el('span', undefined, 'pips'), b = el('button', cost === null ? 'Finished' : cash(cost)), now = p.say(carOf({ [k]: n })); nm.append(el('b', p.name), el('span', cost === null ? now : `${now}, then ${p.brief(carOf({ [k]: n + 1 }))}`)); pips.setAttribute('role', 'img'); pips.setAttribute('aria-label', `Step ${n} of ${STEPS}`); for (let i = 0; i < STEPS; i++) pips.append(el('i', undefined, i < n ? 'on' : '')); b.type = 'button'; b.disabled = cost === null || cost > ca.money + 1e-9; b.setAttribute('aria-label', cost === null ? `${p.name} is finished` : `Improve ${p.name.toLowerCase()} for ${cash(cost)}`); b.title = p.about;
+    const ca = save.career, n = stepOf(ca, k), cost = price(ca, k), li = el('li'), nm = el('div'), pips = el('span', undefined, 'pips'), b = el('button', cost === null ? 'Finished' : cash(cost)), now = p.say(carOf({ [k]: n })); nm.append(el('b', p.name), el('span', cost === null ? now : `${now}, then ${p.brief(carOf({ [k]: n + 1 }))}`)); pips.setAttribute('role', 'img'); pips.setAttribute('aria-label', `Step ${n} of ${STEPS}`); for (let i = 0; i < STEPS; i++) pips.append(el('i', undefined, i < n ? 'on' : '')); b.type = 'button'; b.disabled = cost === null || cost > ca.money + 1e-9; b.setAttribute('aria-label', cost === null ? `${p.name} is finished` : `Improve ${p.name.toLowerCase()} for ${cash(cost)}`); b.title = p.about;
     b.onclick = () => { if (!buy(ca, k)) return; store(); fill(); o.changed(); const again = $('hqP').children[Object.keys(PARTS).indexOf(k)]?.querySelector('button'); (again?.disabled ? $('hqGo') : again)?.focus(); }; li.append(nm, pips, b); return li;
   }));
   const fill = () => {

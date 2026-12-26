@@ -21,6 +21,8 @@ export function studioLight(r, white) {
 const bright = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }); m.color.setRGB(r, g, b); return m; };
 // ways of looking at the car: angle round it from the nose, height, distance, the point in the middle, and the width of the lens
 export const HERO = [0.6, 0.045, 5.7, [0.42, 0.5, 0], 38], VIEWS = { quarter: [0.66, 0.13, 6.7, [0.25, 0.46, 0], 34], front: [0, 0.1, 7.2, [0.6, 0.5, 0], 30], rear: [Math.PI, 0.16, 6.9, [-0.5, 0.55, 0], 31], cockpit: [1.05, 0.62, 3.0, [0.25, 0.72, 0], 38], wheel: [1.02, 0.05, 3.1, [1.72, 0.38, -0.72], 30] };
+// closer looks at one part of the car, for the garage tab, and where the car stands there between the panels: shift across and up, and the free share of the picture
+export const CLOSE = { nose: [0.5, 0.16, 3.6, [2.3, 0.3, 0], 34], tail: [2.55, 0.2, 3.7, [-1.75, 0.6, 0], 34], side: [1.62, 0.12, 5.2, [-0.5, 0.55, 0], 34] }, SHOP = { wide: [0, 0.03, 0.8], low: [0, 0.04, 0.9], tall: [0.02, 0.26, 0.94] };
 
 export class Garage {
   constructor(view, font) {
@@ -28,7 +30,7 @@ export class Garage {
     const sun = this.sun = makeSun(); sun.color.set(0xffffff); sun.intensity = 1.5; sun.position.set(0.42, 1, -0.5); sun.shadow.span = [4.4, 13]; sun.shadow.radius = 3.4; sun.shadow.normalBias = 0.008; S.add(sun); this.hemi = new THREE.HemisphereLight(0x8a93a6, 0x140c0d, 0.26); S.add(this.hemi);
     this.build(); this.wheels = new Wheels(S, 1, true); this.team = -1; this.tyre = 'soft'; this.mirror(); this.at = { ...this.pose('hero') }; this.to = { ...this.at }; this.idle = 9; this.time = 0; this.frame = [0, 0, 1]; this.framed = [0, 0, 1];
   }
-  pose(k) { const [az, el, dist, at, fov] = VIEWS[k] || HERO; return { az, el, dist, x: at[0], y: at[1], z: at[2], fov }; }
+  pose(k) { const [az, el, dist, at, fov] = VIEWS[k] || CLOSE[k] || HERO; return { az, el, dist, x: at[0], y: at[1], z: at[2], fov }; }
   build() {
     const S = this.scene, R = 9.4, N = 16, H = 5.2, std = o => new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.35, envMapIntensity: 0.7, ...o }), add = (g, m, o = {}) => { const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.castShadow = !!o.cast; S.add(q); return q; }, panel = [], frame = [], red = [], dim = [], M = new THREE.Matrix4();
     // walls: panels set back between posts, every other joint carries a red strip
@@ -74,7 +76,7 @@ export class Garage {
   // where the car should sit between the panels: shift across and up as shares of the picture, and how much of the picture is free
   compose(x, y, s) { this.frame = [x, y, s]; }
   update(dt, cam) {
-    this.time += dt; this.idle += dt; if (this.idle > 0 && this.view0 !== 'cockpit' && this.view0 !== 'wheel' && !calm && this.turning) this.to.az += dt * 0.055 * Math.min(1, this.idle / 3); const k = 1 - Math.exp(-dt * 3.6), a = this.at, t = this.to; for (const q in t) a[q] = lerp(a[q], t[q], k); this.framed = this.framed.map((v, i) => lerp(v, this.frame[i], dt ? k : 1));
+    this.time += dt; this.idle += dt; if (this.idle > 0 && this.view0 !== 'cockpit' && this.view0 !== 'wheel' && !CLOSE[this.view0] && !calm && this.turning) this.to.az += dt * 0.055 * Math.min(1, this.idle / 3); const k = 1 - Math.exp(-dt * 3.6), a = this.at, t = this.to; for (const q in t) a[q] = lerp(a[q], t[q], k); this.framed = this.framed.map((v, i) => lerp(v, this.frame[i], dt ? k : 1));
     const [fx, fy, fs] = this.framed, narrow = cam.aspect < 1, sway = calm ? 0 : Math.sin(this.time * 0.21) * 0.035, far = a.dist / fs * (narrow ? 1.02 / cam.aspect : cam.aspect < 1.45 ? 1.45 / cam.aspect : 1), D = Math.min(far, 8.3), az = a.az + (this.view0 ? sway : 0), el = a.el + sway * 0.12; cam.up.set(0, 1, 0); cam.position.set(a.x + Math.cos(az) * Math.cos(el) * D, Math.max(0.14, a.y + Math.sin(el) * D), a.z - Math.sin(az) * Math.cos(el) * D); cam.fov = Math.atan(Math.tan(a.fov * Math.PI / 360) * far / D) * 360 / Math.PI; cam.near = 0.1; const w = 1000 * cam.aspect; cam.setViewOffset(w, 1000, -fx * w, fy * 1000, w, 1000); cam.lookAt(a.x, a.y, a.z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     if (this.car) { this.wheels.begin(); this.wheels.add(this.car, 0, this.tyre, 0); this.wheels.end(); } this.sun.shadow.focus.set(0.2, 0, 0); this.sun.shadow.ahead.set(0, 0, 0);
   }

@@ -1,14 +1,20 @@
 import { CAR, G, TEAMS, MINE, STOCK, clamp, enter } from './spec.js';
 import { CALENDAR, drivers, scoreRound, standings } from './modes.js';
+import { lookOf } from './shop.js';
 // A career: the player's own team, from an empty garage to the front of the grid. Prize money pays for the car, and the car is really what the money bought:
 // every step below changes a number that the physics uses. No page or graphics code here, so the tests can play through whole seasons.
-export const STEPS = 6, PRICE = [2.5, 4, 6, 9, 13, 18], START = 6; // six steps for each department, what they cost and the money to begin with, in millions
-const V = 250 / 3.6, pct = v => `${Math.round(Math.abs(v) * 100)}%`;
+export const STEPS = 6, PRICE = [1.5, 2.5, 4, 6, 8.5, 11.5], START = 6; // six steps for each department, what they cost and the money to begin with, in millions
+const V = 250 / 3.6, pct = v => `${Math.round(Math.abs(v) * 100)}%`, SHIFT = 60; // a gear change of a normal car, in thousandths of a second
+// metres from 300 to 100 km/h, for a car that has only its brakes and weight changed
+const stopIn = c => { let v = 300 / 3.6, s = 0; const m = CAR.m * (c.mass ?? 1), dt = 0.005; while (v > 100 / 3.6) { v -= (0.9 * (c.stop ?? 1) * CAR.mu * (G + CAR.cl * v * v / m) + CAR.cd * v * v / m) * dt; s += v * dt; } return s; };
 export const PARTS = {
   engine: { name: 'Engine', about: 'Faster on the straights', car: n => ({ power: 0.952 + 0.014 * n }), say: c => `${Math.round(CAR.power * c.power / 745.7)} hp`, brief: c => Math.round(CAR.power * c.power / 745.7) },
-  wings: { name: 'Wings', about: 'More grip in fast corners', car: n => ({ aero: 0.945 + 0.0165 * n }), say: c => `${Math.round(CAR.cl * c.aero * V * V / G)} kg of downforce`, brief: c => Math.round(CAR.cl * c.aero * V * V / G) },
-  tyres: { name: 'Suspension', about: 'Kinder to the tyres', car: n => ({ wear: 1.18 - 0.07 * n }), say: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more tyre wear` : c.wear < 0.995 ? `${pct(1 - c.wear)} less tyre wear` : 'Normal tyre wear', brief: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more` : c.wear < 0.995 ? `${pct(1 - c.wear)} less` : 'normal' },
+  gearbox: { name: 'Gearbox', about: 'Shorter pauses between gears', car: n => ({ shift: 1.3 - 0.1 * n }), say: c => `${Math.round(SHIFT * c.shift)} ms for each change`, brief: c => Math.round(SHIFT * c.shift) },
   battery: { name: 'Battery', about: 'The boost lasts longer', car: n => ({ store: 0.85 + 0.075 * n }), say: c => `${(11 * c.store).toFixed(1)} s of boost`, brief: c => (11 * c.store).toFixed(1) },
+  wings: { name: 'Wings', about: 'More grip in fast corners', car: n => ({ aero: 0.945 + 0.0165 * n }), say: c => `${Math.round(CAR.cl * c.aero * V * V / G)} kg of downforce`, brief: c => Math.round(CAR.cl * c.aero * V * V / G) },
+  brakes: { name: 'Brakes', about: 'Brake later into every corner', car: n => ({ stop: 0.93 + 0.018 * n }), say: c => `${Math.round(stopIn(c))} m from 300 to 100 km/h`, brief: c => Math.round(stopIn(c)) },
+  tyres: { name: 'Suspension', about: 'Kinder to the tyres', car: n => ({ wear: 1.18 - 0.07 * n }), say: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more tyre wear` : c.wear < 0.995 ? `${pct(1 - c.wear)} less tyre wear` : 'Normal tyre wear', brief: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more` : c.wear < 0.995 ? `${pct(1 - c.wear)} less` : 'normal' },
+  chassis: { name: 'Chassis', about: 'Less weight to carry round', car: n => ({ mass: 1.024 - 0.008 * n }), say: c => `${Math.round(CAR.m * c.mass)} kg with the driver`, brief: c => Math.round(CAR.m * c.mass) },
   crew: { name: 'Pit crew', about: 'Quicker pit stops', car: n => ({ crew: 0.9 - 0.2 * n }), say: c => `${(2.5 + c.crew).toFixed(1)} s for a stop`, brief: c => (2.5 + c.crew).toFixed(1) },
 };
 export const carOf = parts => Object.assign({ frail: 1 }, ...Object.entries(PARTS).map(([k, p]) => p.car(clamp(parts?.[k] || 0, 0, STEPS))));
@@ -27,18 +33,19 @@ export const PAINTS = [['aldane', 'Spear'], ['solenne', 'Arrow'], ['ostrel', 'Wa
 export const COLOURS = [['Red', '#d3161d'], ['Orange', '#ff7a0a'], ['Yellow', '#ffc60b'], ['Lime', '#b4ec1c'], ['Green', '#0a7a4c'], ['Teal', '#0aa79b'], ['Sky', '#12a3dd'], ['Blue', '#1246d6'], ['Violet', '#6a35d9'], ['Pink', '#ff4f93'], ['White', '#eceeee'], ['Silver', '#9aa3ad'], ['Black', '#1b1d22']];
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), light = h => { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }, mix = (h, t) => '#' + rgb(h).map(v => Math.round(v + (255 - v) * t).toString(16).padStart(2, '0')).join('');
 // the team as the rest of the game knows it: paint, numbers, car and drivers
-export function teamOf(ca) {
+// trying: accessories that are only being looked at in the garage
+export function teamOf(ca, trying) {
   let ui = ca.main; for (let t = 0; light(ui) < 0.5 && t < 1; t += 0.08) ui = mix(ca.main, t); const m = MATES.find(q => q.code === ca.mate) || MATES[0];
-  return { id: 'mine', name: ca.name, main: ca.main, trim: light(ca.main) > 0.6 ? '#121315' : '#ffffff', dark: '#121315', ui, deep: ca.deep, paint: ca.paint, num: ca.num, car: carOf(ca.parts), about: 'Your own team. What it can do is what you have paid for.', drivers: [['You', 'ME', { pace: 0, calm: 1, push: 0.5, rain: 0.5 }], [m.name, m.code, m.is]] };
+  return { id: 'mine', name: ca.name, main: ca.main, trim: light(ca.main) > 0.6 ? '#121315' : '#ffffff', dark: '#121315', ui, deep: ca.deep, paint: ca.paint, num: ca.num, car: carOf(ca.parts), look: lookOf(ca, trying), about: 'Your own team. What it can do is what you have paid for.', drivers: [['You', 'ME', { pace: 0, calm: 1, push: 0.5, rain: 0.5 }], [m.name, m.code, m.is]] };
 }
 export const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} .&'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const found = o => ({ v: 1, name: cleanName(o.name) || 'My Team', main: o.main || COLOURS[5][1], deep: o.deep || COLOURS[2][1], paint: o.paint || 'aldane', num: clamp(Math.round(+o.num) || 77, 1, 99), money: START, parts: { engine: 0, wings: 0, tyres: 0, battery: 0, crew: 0 }, mate: 'AAR', cars: o.cars || 20, team: MINE, season: 1, round: 0, pts: {}, wins: {}, log: [], past: [], last: null });
+export const found = o => ({ v: 1, name: cleanName(o.name) || 'My Team', main: o.main || COLOURS[5][1], deep: o.deep || COLOURS[2][1], paint: o.paint || 'aldane', num: clamp(Math.round(+o.num) || 77, 1, 99), money: START, parts: Object.fromEntries(Object.keys(PARTS).map(k => [k, 0])), own: {}, fit: {}, tint: {}, mate: 'AAR', cars: o.cars || 20, team: MINE, season: 1, round: 0, pts: {}, wins: {}, log: [], past: [], last: null });
 // puts the team on the list, so that everything else in the game can use it
-export const register = ca => { if (ca) enter(teamOf(ca)); return !!ca; };
+export const register = (ca, trying) => { if (ca) enter(teamOf(ca, trying)); return !!ca; };
 
 // ---- spending
-export const price = (ca, k) => ca.parts[k] >= STEPS ? null : PRICE[ca.parts[k]];
-export function buy(ca, k) { const p = price(ca, k); if (p === null || p > ca.money + 1e-9) return false; ca.money = tenth(ca.money - p); ca.parts[k]++; register(ca); return true; }
+export const stepOf = (ca, k) => clamp(ca.parts[k] || 0, 0, STEPS), price = (ca, k) => stepOf(ca, k) >= STEPS ? null : PRICE[stepOf(ca, k)];
+export function buy(ca, k) { const p = price(ca, k); if (p === null || p > ca.money + 1e-9) return false; ca.money = tenth(ca.money - p); ca.parts[k] = stepOf(ca, k) + 1; register(ca); return true; }
 export function hire(ca, code) { if (!MATES.some(m => m.code === code)) return false; if (ca.pts[ca.mate] && code !== ca.mate) { ca.left = tenth((ca.left || 0) + ca.pts[ca.mate]); delete ca.pts[ca.mate]; } ca.mate = code; register(ca); return true; } // points already won stay with the team
 
 // ---- what is expected
