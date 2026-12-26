@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { LEAN } from './tex.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { buildWorld } from './world.js';
 import { Atmosphere, SUN, W } from './sky.js';
@@ -12,6 +11,7 @@ import { Spray, Smoke, SprayPass, lift, soaked } from './spray.js';
 import { CameraRig } from './cameras.js';
 import { Garage } from './garage.js';
 import { Pace } from './pace.js';
+import { Warm, breathe } from './warm.js';
 import { Guide } from './guide.js';
 import { Debris } from './debris.js';
 import { Crew } from './crew.js';
@@ -26,25 +26,47 @@ const FINE = { ultra: [2, 9, 900], high: [1.2, 9, 720], medium: [1, 1.5, 600], l
 const V3 = THREE.Vector3, spd0 = c => Math.min(60, c.v || 0);
 
 export class View {
-  constructor(canvas, T, font, look = ['sunset', 'dry']) {
-    this.font = font; if (LEAN) canvas.addEventListener('webglcontextrestored', () => location.reload()); /* what a phone has thrown away cannot be put back */ this.pace = new Pace(); this.lines = 0; this.smear = true; /* the edges of the picture blur a little at speed */ const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  constructor(canvas, T, font) {
+    this.font = font; canvas.addEventListener('webglcontextlost', () => this.gone?.()); /* main.js begins the game again */ this.pace = new Pace(); this.lines = 0; this.smear = true; /* the edges of the picture blur a little at speed */ const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.0; // the finishing pass develops the picture
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(60, 1, 0.15, 9000);
-    this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
+    this.atm = new Atmosphere(this.scene, r, matchMedia('(pointer: coarse)').matches || this.chipless); this.sun = this.atm.sun; this.falling = new Falling(this.scene); this.sky = { rain: 0, wet: 0, snow: 0 };
     carMaterials(font); this.wheels = new Wheels(this.scene, Math.max(...GRIDS)); this.parts = new Particles(this.scene); this.spray = new Spray(); this.smoke = new Smoke(); this.skids = new Skids(this.scene); this.guide = new Guide(this.scene); this.debris = new Debris(this.scene); this.crew = new Crew(this.scene, this.wheels); this.mirrors = new Mirrors(); this.ghost = new GhostView(); this.scene.add(this.ghost.root);
     this.views = []; const dc = document.createElement('canvas'); dc.width = 256; dc.height = 128; this.dash = dc.getContext('2d'); this.dashT = new THREE.CanvasTexture(dc); this.dashT.colorSpace = THREE.SRGBColorSpace; this.dashM = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.0525).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.dashT, toneMapped: true })); this.dashM.position.set(-0.017, 0.018, 0); this.time = 0; this.setTrack(T);
     // bright light needs more than eight bits a colour. Eleven are enough, and cost half the work of sixteen when the edges are smoothed; older machines that cannot do it get sixteen
     const gl = r.getContext(), lean = [...(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.R11F_G11F_B10F, gl.SAMPLES) || [])].includes(4), rt = new THREE.WebGLRenderTarget(4, 4, { ...(lean ? { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type } : { type: THREE.HalfFloatType }), samples: 4 }); this.comp = new EffectComposer(r, rt); this.comp.renderTarget1.samples = 0; this.comp.renderTarget1.depthBuffer = false;
     const main = () => this.comp.renderTarget2; this.comp.addPass(this.stage = new RenderPass(this.scene, this.cam)); this.mist = new SprayPass(this.spray, this, main); this.comp.addPass(this.mist); this.haze = new SprayPass(this.smoke, this, main, true); this.comp.addPass(this.haze); this.grab = new Grab(this.cam, main); this.comp.addPass(this.grab); this.blur = new LensBlur(this.cam, main); this.comp.addPass(this.blur);
     this.lens = this.finish = new Finish(this, main); this.comp.addPass(this.finish);
-    this.setLook(...look); this.quality('high'); addEventListener('resize', () => this.size());
+    this.warmth = new Warm(r); this.stepped = new Set(); this.quality('high'); addEventListener('resize', () => this.size());
   }
+  // the first sky: its programs are made ready before it is drawn
+  async open(time, sky, tell) { const w = this.warmth, A = this.atm; for (const o of A.parts) w.ask(o, null, A.flat, A.rt); await w.wait(tell); this.setLook(time, sky); }
+  // garage (hall) or circuit: makes everything ready that is new in it, see warm.js. front: puts the loading screen in front; only called when there is something to wait for. tell: how far it is, from 0 to 1
+  async warm(hall, front = () => {}, tell = () => {}) {
+    const w = this.warmth, to = this.comp.renderTarget2, S = hall ? [this.bay.scene, this.bay.tyreStage().s] : [this.scene]; for (const [o, last] of [this.finish, ...(hall ? [] : [this.grab, this.showery ? this.mist : this.haze])].flatMap(p => p.parts)) { const k = o.material.uuid + last; if (!this.stepped.has(k)) { this.stepped.add(k); w.ask(o, null, this.cam, last ? null : to); } }
+    for (const s of S) await w.askAll(s, this.cam, to, k => { front(); tell(0.2 * k); }); const news = S.map(s => [s, w.unseen(s)]); if (!w.left && !news.some(q => q[1].length)) return false; await front(); await w.wait(k => tell(0.2 + 0.6 * k)); for (const [s, l] of news) await w.reveal(l, s, this.cam, to, k => tell(0.8 + 0.2 * k)); return true;
+  }
+  // while the player is in the menu: asks for the programs of the circuit, two at a time, so that a race can begin without waiting
+  early() { const w = this.warmth; if (w.beside && w.left < 2) for (const o of w.fresh(this.scene, 2)) w.ask(o, this.scene, this.cam, this.comp.renderTarget2); }
+  // how long this computer takes for one picture, in seconds: the quickest of several, each waited for until it is really finished. Graphics chips doze when they have little to do, so it goes on for a moment
+  async measure(draw) { const gl = this.r.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); draw(); end(); let best = 9; const t0 = performance.now(); for (let i = 0; i < 24 && (i < 2 || performance.now() - t0 < 320); i++) { const t = performance.now(); draw(); end(); const s = (performance.now() - t) / 1000; best = Math.min(best, s); if (s > 0.25) break; if (i % 6 === 5) await breathe(); } return best; }
+  // picks what this computer can draw in time (goal, in seconds): the size of the picture first, then, if even the smallest is too slow, less detail. fixed: the player has chosen the detail
+  async fit(draw, goal, fixed) {
+    const LESS = { ultra: 'high', high: 'medium', medium: 'low' }, P = this.pace; if (P.on && P.to(P.begin) !== null) this.size(); for (;;) {
+      const s = this.took = await this.measure(draw), at = k => s * (0.3 + 0.7 * (k / P.k) ** 2); if (!P.on) return s; if (at(P.low) > goal && LESS[this.q] && !fixed) { this.quality(LESS[this.q], this.lines, true); continue; }
+      // a smaller picture only helps when the chip is what takes the time. When the computer is busy with other things it would just be less sharp, so it goes back
+      const was = P.k, k = was * Math.sqrt(clamp((goal * 0.92 / s - 0.3) / 0.7, 0, 4)); if (k < was - 0.02 && P.to(Math.max(P.low, Math.floor(k * 20) / 20)) !== null) { this.size(); this.took = await this.measure(draw); if (this.took > s * 0.95 && P.to(was) !== null) this.size(); } return s;
+    }
+  }
+  // the name of the graphics chip, and whether there is one at all: without it the browser works the pictures out by itself, which is far too slow
+  get chip() { if (this.name === undefined) { const gl = this.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this.name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } return this.name; }
+  get chipless() { return /swiftshader|basic render|llvmpipe|softpipe|software/i.test(this.chip); }
   // lines: the height of the finished picture, or 0 for as fine as the window is; steady: may the scene shrink for a while to keep 60 pictures a second?
   quality(q, lines = this.lines, steady = this.pace.on) { this.q = q; this.lines = lines; this.pace.on = steady; this.key = ''; const s = this.sun.shadow, m = { ultra: 3072, high: 2048, medium: 1536, low: 1024 }[q]; if (s.mapSize.x !== m) { s.mapSize.set(m, m); s.map?.dispose(); s.map = null; } this.finish.glow = q !== 'low'; this.finish.shade = q === 'high' || q === 'ultra'; this.mirror(); this.size(); }
   size() {
     const w = innerWidth || 1, h = innerHeight || 1, side = Math.min(w, h), own = devicePixelRatio || 1, out = this.lines ? this.lines / side : Math.min(own, 2160 / side), key = [this.q, this.lines, this.pace.on, out.toFixed(3), w, h].join();
     if (key !== this.key) { this.key = key; const [begin, most, least] = FINE[this.q], top = this.pace.on ? Math.min(1, most / out) : 1, start = this.pace.on ? Math.min(top, begin / out * (this.lines > 1100 ? 1.2 : 1)) : 1; this.pace.set(clamp(least / (out * side), 0.4, start), top, start); }
-    const pr = this.fine = out * this.pace.k, aa = this.q === 'low' || pr * side > 1500 ? 2 : 4, t = this.comp.renderTarget2; if (t.samples !== aa) { t.samples = aa; t.dispose(); } /* on a Retina screen a picture that has to be drawn small is handed over at a middling size. The largest size would take three thousandths of a second more and show no more */ const shown = this.lines || !this.pace.on ? out : Math.min(out, Math.max(1, pr * 1.5)); if (this.r.getPixelRatio() !== shown) this.r.setPixelRatio(shown); this.r.setSize(w, h, false); this.finish.window(this.r.domElement.width, this.r.domElement.height); this.px = h * pr; this.comp.setPixelRatio(pr); this.comp.setSize(w, h); this.cam.aspect = w / h; this.lens.uniforms.asp.value = w / h; this.cam.updateProjectionMatrix(); this.parts.mat.uniforms.h.value = h * pr * 0.9; }
+    const pr = this.fine = out * this.pace.k, aa = this.q === 'low' || pr * side > 1500 ? 2 : 4, t = this.comp.renderTarget2; if (t.samples !== aa) { t.samples = aa; t.dispose(); } /* on a Retina screen a picture that has to be drawn small is handed over at a middling size. The largest size would take three thousandths of a second more and show no more */ const shown = this.lines || !this.pace.on ? out : this.q === 'low' ? Math.min(out, pr) : Math.min(out, Math.max(1, pr * 1.5)); /* at the lowest level the browser enlarges it, which takes the chip half as long as doing it well */ if (this.r.getPixelRatio() !== shown) this.r.setPixelRatio(shown); this.r.setSize(w, h, false); this.finish.window(this.r.domElement.width, this.r.domElement.height); this.px = h * pr; this.comp.setPixelRatio(pr); this.comp.setSize(w, h); this.cam.aspect = w / h; this.lens.uniforms.asp.value = w / h; this.cam.updateProjectionMatrix(); this.parts.mat.uniforms.h.value = h * pr * 0.9; }
   setTrack(T) { this.world?.dispose(); this.T = T; this.atm.mid = ['x', 'z'].map(k => (Math.min(...T[k]) + Math.max(...T[k])) / 2); this.world = buildWorld(this.scene, T, this.font); if (this.rig) this.rig.track(T); else this.rig = new CameraRig(T); this.primed = false; if (this.look) { const [a, b] = this.look; this.look = null; this.setLook(a, b); } }
   // time: day | sunset | night, sky: dry | mixed | rain | snow
   setLook(time, sky) { const k = [time, sky]; if (this.look?.join() === k.join()) return; this.look = k; this.atm.set(time, sky, this.T.def.theme); this.world.mood(time, sky); this.grade(time, sky); this.mirror(); }
@@ -56,7 +78,7 @@ export class View {
   get smoky() { return this.q !== 'low' && !this.showery; }
   get showery() { return !!this.look && (this.look[1] === 'rain' || this.look[1] === 'mixed'); }
   // cars: everybody on the circuit; pace: where the safety car is, in races that may have one
-  setCars(cars, pace) { this.patrolAt = pace || null; if (pace && !this.patrol) { this.patrol = new PaceCar(this.scene, this.font); this.patrol.root.visible = true; this.r.compile(this.patrol.root, this.cam, this.scene); } if (this.patrol) this.patrol.root.visible = false; this.views.forEach(v => { v.leave(); this.scene.remove(v.root); }); for (const q of this.mist.lights) q.w = 0; sharpen(cars.find(c => c.isPlayer).team); this.views = cars.map(c => { const v = new CarView(c.team, c.di === 1); this.scene.add(v.root); if (c.isPlayer) { v.wheel.add(this.dashM); this.own?.mount(v); } return v; }); this.skids.clear(); this.spray.clear(); this.smoke.clear(); this.debris.clear(); this.crew.clear(); this.rig.snap = true; }
+  setCars(cars, pace) { this.patrolAt = pace || null; if (pace && !this.patrol) { this.patrol = new PaceCar(this.scene, this.font); } if (this.patrol) this.patrol.root.visible = false; this.views.forEach(v => { v.leave(); this.scene.remove(v.root); }); for (const q of this.mist.lights) q.w = 0; sharpen(cars.find(c => c.isPlayer).team); this.views = cars.map(c => { const v = new CarView(c.team, c.di === 1); this.scene.add(v.root); if (c.isPlayer) { v.wheel.add(this.dashM); this.own?.mount(v); } return v; }); this.skids.clear(); this.spray.clear(); this.smoke.clear(); this.debris.clear(); this.crew.clear(); this.rig.snap = true; }
   // a: how far between the last two physics steps we are drawing
   sync(cars, a, dt, me, race) {
     this.time += dt; this.spray.step(dt); this.smoke.step(dt); const T = this.T; this.wheels.begin();

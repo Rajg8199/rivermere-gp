@@ -84,6 +84,6 @@ export class Garage {
   // the garage is always dry, still and lit from above, whatever the weather outside
   light(on) { const keys = ['uWet', 'uSnow', 'uRain', 'uNight', 'uGloom', 'uSSR']; if (on) { this.out = keys.map(k => W[k].value); keys.forEach(k => { W[k].value = 0; }); } else keys.forEach((k, i) => { W[k].value = this.out[i]; }); }
   // one tyre on its own, for the pictures beside the compounds
-  tyreStage() { if (this.ts) return this.ts; const s = new THREE.Scene(); s.background = new THREE.Color(0x000000); s.environment = this.studio.env.texture; s.environmentIntensity = 1.5; const sun = makeSun(); sun.position.set(0.5, 0.9, 1); sun.intensity = 1.8; sun.shadow.span = [2, 6]; s.add(sun, new THREE.HemisphereLight(0x9aa3b5, 0x201314, 0.6)); const w = new Wheels(s, 1, true); this.ts = { s, w, sun }; return this.ts; }
+  tyreStage() { if (this.ts) return this.ts; const s = new THREE.Scene(); s.background = new THREE.Color(0x000000); s.fog = new THREE.Fog(0x000000, 900, 1000); /* far away: with it the tyre is drawn by the same programs as in the garage */ s.environment = this.studio.env.texture; s.environmentIntensity = 1.5; const sun = makeSun(); sun.position.set(0.5, 0.9, 1); sun.intensity = 1.8; sun.shadow.span = [2, 6]; s.add(sun, new THREE.HemisphereLight(0x9aa3b5, 0x201314, 0.6)); const w = new Wheels(s, 1, true); this.ts = { s, w, sun }; return this.ts; }
 }
 export { compoundColour };

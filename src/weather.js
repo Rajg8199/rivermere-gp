@@ -24,6 +24,7 @@ export class Falling {
 // Keeps a half-size copy of the finished scene, with distance in the alpha channel, for the wet road to mirror next frame.
 export class Grab extends Pass {
   constructor(cam, main) { super(); this.needsSwap = false; this.cam = cam; this.main = main; this.enabled = false; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.q = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { c: { value: null }, d: { value: null }, n: { value: 0.1 }, f: { value: 9000 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'varying vec2 u; uniform sampler2D c,d; uniform float n,f; void main(){ float z=texture2D(d,u).r*2.-1.; gl_FragColor=vec4(min(texture2D(c,u).rgb,vec3(40.)),2.*n*f/(f+n-z*(f-n))); }' })); }
+  get parts() { return [[this.q._mesh, false]]; }
   setSize(w, h) { this.rt.setSize(Math.max(4, w >> 1), Math.max(4, h >> 1)); }
   render(r, _, read) { const deep = this.main().depthTexture; if (!deep) return; const U = this.q.material.uniforms; U.c.value = read.texture; U.d.value = deep; U.n.value = this.cam.near; U.f.value = this.cam.far; r.setRenderTarget(this.rt); this.q.render(r); W.uPrev.value = this.rt.texture; W.uPrevVP.value.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse); }
 }

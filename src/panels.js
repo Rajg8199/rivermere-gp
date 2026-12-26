@@ -15,17 +15,17 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   // ---- the picture: how much is drawn, how finely, and what to do when the computer cannot keep up
   const by = (a, b) => `${num(a)} \u00d7 ${num(b)}`, picture = () => { view.quality(save.gfx, save.lines, save.steady); sayLook(); }, sayLook = () => {
     const d = view.drawn, w = Math.round(screen.width * devicePixelRatio), h = Math.round(screen.height * devicePixelRatio), more = d.W > w * 1.02;
-    $('gfxT').textContent = { low: 'Fewer shadows and reflections, and no blades of grass. For older computers.', medium: 'Simpler shadows and less grass. Easy on a laptop battery.', high: 'Everything switched on.', ultra: 'The finest shadows, and far-away cars in full detail. For strong graphics chips.' }[save.gfx];
+    $('gfxT').textContent = { low: 'Fewer shadows and reflections, and no blades of grass. For older computers.', medium: 'Simpler shadows and less grass. Easy on a laptop battery.', high: 'Everything switched on.', ultra: 'The finest shadows, and far-away cars in full detail. For strong graphics chips.' }[detail()] + (save.picked ? '' : ' Chosen to suit this computer.');
     $('linesT').textContent = !save.lines ? 'As fine as your window can show.' : save.lines === 2160 ? `Four times the points of Full HD. ${more ? `Your screen shows ${by(w, h)}, so you will see it as cleaner edges.` : 'Needs a strong graphics chip to stay quick.'}` : more ? `Your screen shows ${by(w, h)}, so the extra points give cleaner edges.` : 'Fewer points are quicker to draw.';
     $('steadyT').textContent = save.steady ? 'When the game cannot hold 60 frames per second, it draws the scene a little smaller for a moment. It returns to full size by itself.' : 'The scene is always drawn at full size, even when that makes the game slower.';
     const b = t => Object.assign(document.createElement('b'), { textContent: t }), full = d.w >= d.W - 2; $('drawn').replaceChildren('Picture ', b(by(d.W, d.H)), full ? ', drawn at full size.' : ', drawn at ', ...(full ? [] : [b(by(d.w, d.h)), ' and enlarged.']), ...(view.ran ? [' Last drive: ', b(`${Math.round(view.ran)} frames per second`), '.'] : []));
   };
-  pickS('gfx', 'gfx', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => save.gfx, v => { save.gfx = v; save.picked = true; picture(); });
+  const detail = () => save.picked ? save.gfx : view.q, gfxPick = () => pickS('gfx', 'gfx', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], detail, v => { save.gfx = v; save.picked = true; picture(); }); gfxPick(); // until the player chooses, the game picks the detail itself
   pickS('lines', 'lines', [[0, 'Automatic'], [1080, 'Full HD'], [1440, '1440p'], [2160, '4K']], () => save.lines, v => { save.lines = v; picture(); });
   pickS('steady', 'steady', [[true, 'On'], [false, 'Off']], () => save.steady, v => { save.steady = v; picture(); });
   pickS('smear', 'smear', [[true, 'On'], [false, 'Off']], () => save.smear, v => { save.smear = view.smear = v; });
   pickS('mirrors', 'mirrors', [[true, 'On'], [false, 'Off']], () => save.mirrors, v => { save.mirrors = view.mirrors.on = v; });
-  $('sLook').onclick = () => { $('set').close(); sayLook(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
+  $('sLook').onclick = () => { $('set').close(); gfxPick(); sayLook(); $('look').showModal(); }; $('lookOk').onclick = () => $('look').close();
   pickS('cine', 'cine', [[true, 'On'], [false, 'Off']], () => save.cine, v => { save.cine = v; });
   pickS('scSet', 'sc', [[true, 'On'], [false, 'Off']], () => save.safety, v => { save.safety = v; });
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });

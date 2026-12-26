@@ -68,6 +68,8 @@ export class Finish extends Pass {
   fit() { if (!this.w || !this.W) return; this.flat.setSize(this.w, this.h); this.enlarge = this.W > this.w * 1.01 || this.H > this.h * 1.01; this.crisp.setSize(this.enlarge ? this.w : 4, this.enlarge ? this.h : 4); this.mWide.material.uniforms.size.value.set(this.w, this.h, this.W, this.H); }
   setSize(w, h) { this.w = w; this.h = h; this.fit(); const s = (t, d) => t.setSize(Math.max(1, Math.ceil(w / d)), Math.max(1, Math.ceil(h / d))); this.ao.forEach(t => s(t, 2)); this.down.forEach((t, i) => s(t, 2 << i)); this.up.forEach((t, i) => s(t, 2 << i)); }
   blit(r, q, to) { r.setRenderTarget(to); q.render(r); }
+  // everything it draws, and whether that goes straight to the screen, see warm.js
+  get parts() { return [...[this.mAO, this.mBlur, this.mDown, this.mUp, this.out, this.mSharp].map(q => [q._mesh, false]), [this.mSharp._mesh, true], [this.mWide._mesh, true]]; }
   render(r, write, read) {
     const { D, uniforms: U, view } = this, cam = view.cam, P = cam.projectionMatrix.elements, depth = this.main().depthTexture, old = r.autoClear; r.autoClear = false; U.expo.value = r.toneMappingExposure; const shade = this.shade && depth ? U.shade.value : 0;
     if (shade) { D.tDepth.value = depth; D.uClip.value.set(cam.near, cam.far); D.uRay.value.set(1 / P[0], 1 / P[5], P[8], P[9]); D.uScale.value = P[5] * this.h / 2; this.blit(r, this.mAO, this.ao[0]); const B = this.mBlur.material.uniforms; B.tAO.value = this.ao[0].texture; B.uDir.value.set(1, 0); this.blit(r, this.mBlur, this.ao[1]); B.tAO.value = this.ao[1].texture; B.uDir.value.set(0, 1); this.blit(r, this.mBlur, this.ao[0]); }

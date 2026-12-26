@@ -145,6 +145,7 @@ export class SprayPass extends Pass {
     const p = this.view.cam.position, N = this.spray.around(p, h, o, this.near), S = this.seen, k = cut ? 1 : 1 - Math.exp(-dt * 9), U = this.U, was = S[0]; S[0] += (N[0] - S[0]) * k; if (N[0]) for (let i = 1; i < 5; i++) S[i] += (N[i] - S[i]) * (was < 1e-4 ? 1 : k);
     this.bank.visible = S[0] > 0.002; U.uBank.value.set(S[0] * o.gain * (o.own ? 1 : 0.55) / (6.2832 * S[3] * S[4]), S[1], S[2], 0); U.uWide.value.set(S[3], S[4], 1); U.uSide.value.set(-Math.sin(h), 0, Math.cos(h)).transformDirection(this.view.cam.matrixWorldInverse); U.uEye.value.set(p.x, p.y, p.z, o.high); U.uGain.value = o.gain; U.uZoom.value = o.tv ? this.view.cam.projectionMatrix.elements[5] : 0; U.uBirth.value = o.birth; U.uFade.value = o.fade; U.uOwn.value = o.own;
   }
+  get parts() { return [...this.scene.children, ...this.glow.children, this.over._mesh, ...(this.smoky ? [this.whirl()._mesh] : [])].map(o => [o, false]); }
   setSize(w, h) { this.w = w; this.h = h; for (const t of [this.rt, this.rc]) t?.setSize(Math.max(1, Math.ceil(w / this.N)), Math.max(1, Math.ceil(h / this.N))); }
   render(r, write, read) {
     const { U, view } = this, cam = view.cam, P = cam.projectionMatrix.elements, e = cam.matrixWorldInverse.elements, atm = view.atm, fog = view.scene.fog, O = this.over.material.uniforms, night = W.uNight.value > 0.5, old = r.autoClear;
