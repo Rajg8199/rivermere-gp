@@ -23,6 +23,7 @@
       <div class="tabs" role="tablist" aria-label="Menu">
         <button type="button" role="tab" id="tab-home" aria-controls="pane-home">Home</button>
         <button type="button" role="tab" id="tab-car" aria-controls="pane-car">Cars</button>
+        <button type="button" role="tab" id="tab-garage" aria-controls="pane-garage">Garage</button>
         <button type="button" role="tab" id="tab-track" aria-controls="pane-track">Circuits</button>
       </div>
       <p id="record"></p>
@@ -47,6 +48,16 @@
         <fieldset id="own"><legend>Your own car</legend><div class="acts"><button type="button" id="ownLoad">Load a GLB model</button><button type="button" id="ownTurn" hidden>Turn it around</button><button type="button" id="ownDrop" hidden>Use the team car</button></div><p id="ownT">Any .glb car works. It is resized to fit, and stays on this device.</p><input type="file" id="ownFile" accept=".glb,.gltf,model/gltf-binary" hidden></fieldset></section>
       <div id="spin"><div class="turn"><button type="button" id="spL" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5 8 12l6.500 7"/></svg></button><span>Drag to turn, scroll to zoom</span><button type="button" id="spR" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 5 6.500 7-6.500 7"/></svg></button></div><div id="shots" role="group" aria-label="View"></div></div>
       <section class="side r"><h2 id="teamN"></h2><p id="teamT"></p><dl id="figs" class="figs"></dl><fieldset id="fTyre"><legend>Tyre compounds</legend><div id="tyres"></div><p class="hint" id="tyreT"></p></fieldset><fieldset id="fTune"><legend>Car setup</legend><div class="acts"><button type="button" id="openTune">Wings, balance and brakes</button></div><p class="hint" id="tuneT"></p></fieldset></section>
+    </div>
+
+    <div id="pane-garage" class="pane" role="tabpanel" aria-labelledby="tab-garage" hidden>
+      <section class="side l" id="shL"><h2 id="shN"></h2><p class="purse"><b id="shM"></b>to spend</p>
+        <div id="shG"><fieldset><legend class="vh">Make it quicker</legend><div class="goods" id="shG1"></div></fieldset><fieldset><legend>Accessories, for looks only</legend><div class="goods" id="shG2"></div></fieldset></div>
+        <div class="acts"><button type="button" id="shP">Name and paint</button><button type="button" id="shD">Drive this car</button></div></section>
+      <section class="side r" id="shR"><h2 id="shH"></h2>
+        <div id="shV"><ul id="shU"></ul><fieldset id="shF"><legend class="vh">For looks only, not for speed</legend><div class="goods" id="shC"></div></fieldset></div>
+        <fieldset id="shK"><legend id="shKL"></legend><div class="dots" id="shKD"></div></fieldset><div class="acts" id="shA"><button type="button" id="shB"></button></div><p class="hint" id="shS" role="status"></p></section>
+      <section class="side l" id="shNew" hidden><h2>Build your own car</h2><p>Give it a name, a number and two colours. It starts as the slowest car on the grid. Your prize money makes it quicker, and dresses it as you like.</p><div class="acts"><button type="button" class="go" id="shGo">Start building</button></div></section>
     </div>
 
     <div id="pane-track" class="pane" role="tabpanel" aria-labelledby="tab-track" hidden>

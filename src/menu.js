@@ -22,8 +22,8 @@ export const eventName = id => TRACKS[id].brand[0].split(' ').map(w => w[0] + w.
 export class Menu {
   // on: { change(): the circuit, weather or team is different, start(), qualify(), tab(name), look(view), turn(way), pace(): rivals' lap times here, or null while they are being worked out }
   constructor(save, store, on) {
-    this.save = save; this.store = store; this.on = on; this.tab = 'home'; const tabs = this.tabs = ['home', 'car', 'track'], ids = tabs.map(t => $('tab-' + t));
-    ids.forEach((b, i) => { b.onclick = () => this.show(tabs[i]); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const j = (i + d + 3) % 3; this.show(tabs[j]); ids[j].focus(); }; });
+    this.save = save; this.store = store; this.on = on; this.tab = 'home'; const tabs = this.tabs = ['home', 'car', 'garage', 'track'], ids = tabs.map(t => $('tab-' + t));
+    ids.forEach((b, i) => { b.onclick = () => this.show(tabs[i]); b.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const j = (i + d + tabs.length) % tabs.length; this.show(tabs[j]); ids[j].focus(); }; });
     $('setup').onsubmit = e => { e.preventDefault(); on.start(); }; $('qualify').onclick = () => on.qualify(); $('seNew').onclick = () => { save.season = null; this.pick(); }; $('level').oninput = e => { save.level = +e.target.value; store(); this.level(); }; $('event').onclick = () => { this.show('track'); $('tab-track').focus(); };
     // arrows on either side of a choice step through it
     for (const f of document.querySelectorAll('.step')) for (const b of f.querySelectorAll('button')) b.onclick = () => { const list = [...f.querySelectorAll('input')], i = list.findIndex(q => q.checked); list[(i + +b.dataset.d + list.length) % list.length]?.click(); };
@@ -62,7 +62,7 @@ export class Menu {
   duel(p) { const foe = this.on.foe?.(), mine = this.on.mine?.(keyOf(p)), b = this.save.bests[keyOf(p)]; $('tbH').textContent = foe ? `Beat ${foe.name}` : 'Time trial'; $('tbT').textContent = foe ? 'You race against the ghost of that lap.' : 'You race against the ghost of your best lap. Send it to a friend, and see who is quicker.'; pairs('tbF', [...(foe ? [[foe.name, fmt(foe.ghost.time)]] : []), ['You', mine ? fmt(mine.time) : b ? `${fmt(b)}, in a race` : 'No lap yet'], ...(foe && mine ? [['Between you', `${mine.time < foe.ghost.time ? 'You lead by ' : 'Still '}${Math.abs(mine.time - foe.ghost.time).toFixed(3)} s`]] : [])]); $('duDrop').hidden = !foe; }
   // the player's own team in a career, or what one would be
   team(ca) {
-    $('openHq').parentNode.hidden = $('caNew').hidden = !ca; if (!ca) { $('caN').textContent = 'Your own team'; $('caW').textContent = 'Start with the slowest car on the grid. Prize money buys a better engine, wings, battery, suspension and pit crew, and a quicker second driver.'; $('caF').replaceChildren(); return; }
+    $('openHq').parentNode.hidden = $('caNew').hidden = !ca; if (!ca) { $('caN').textContent = 'Your own team'; $('caW').textContent = 'Start with the slowest car on the grid. Prize money buys upgrades for the car, a faster pit crew and a quicker second driver.'; $('caF').replaceChildren(); return; }
     const t = teamTable(ca).find(q => q.me), me = standings(ca).find(d => d.me), goal = goalOf(ca); $('caN').textContent = ca.name; $('caW').textContent = `Season ${ca.season}, round ${ca.round + 1} of ${CALENDAR.length}`; pairs('caF', [['In the bank', `$${ca.money.toFixed(1)}M`], ['Team', ca.round ? `${t.pos}${ord(t.pos)}, ${t.pts} points` : 'No points yet'], ['You', ca.round ? `${me.pos}${ord(me.pos)}, ${me.pts} points` : 'No points yet'], ['The sponsor wants', goal === 1 ? 'A win' : `${goal}${ord(goal)} or better`]]);
   }
   table(se, p) {

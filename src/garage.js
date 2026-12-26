@@ -22,7 +22,8 @@ const bright = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ toneMapped
 // ways of looking at the car: angle round it from the nose, height, distance, the point in the middle, and the width of the lens
 export const HERO = [0.6, 0.045, 5.7, [0.42, 0.5, 0], 38], VIEWS = { quarter: [0.66, 0.13, 6.7, [0.25, 0.46, 0], 34], front: [0, 0.1, 7.2, [0.6, 0.5, 0], 30], rear: [Math.PI, 0.16, 6.9, [-0.5, 0.55, 0], 31], cockpit: [1.05, 0.62, 3.0, [0.25, 0.72, 0], 38], wheel: [1.02, 0.05, 3.1, [1.72, 0.38, -0.72], 30] };
 // closer looks at one part of the car, for the garage tab, and where the car stands there between the panels: shift across and up, and the free share of the picture
-export const CLOSE = { nose: [0.5, 0.16, 3.6, [2.3, 0.3, 0], 34], tail: [2.55, 0.2, 3.7, [-1.75, 0.6, 0], 34], side: [1.62, 0.12, 5.2, [-0.5, 0.55, 0], 34] }, SHOP = { wide: [0, 0.03, 0.8], low: [0, 0.04, 0.9], tall: [0.02, 0.26, 0.94] };
+export const CLOSE = { nose: [0.5, 0.16, 3.2, [2.3, 0.3, 0], 34], tail: [2.55, 0.2, 3.5, [-1.75, 0.6, 0], 34], side: [1.62, 0.12, 5.2, [-0.5, 0.55, 0], 34],
+  head: [0.85, 0.36, 1.8, [0.2, 0.8, 0], 34], mirror: [0.62, 0.3, 2.1, [0.45, 0.78, -0.2], 36], halo: [0.72, 0.34, 2.6, [0.3, 0.78, 0], 36], pipe: [2.78, 0.02, 1, [-2.14, 0.47, 0], 34] }, SHOP = { wide: [-0.008, 0.03, 0.62], low: [0, 0.04, 0.9], tall: [0.02, 0.26, 0.94] };
 
 export class Garage {
   constructor(view, font) {
