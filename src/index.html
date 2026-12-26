@@ -140,10 +140,10 @@
     <fieldset><legend>Resolution</legend><div class="seg" id="lines"></div><p class="hint" id="linesT"></p></fieldset>
     <fieldset><legend>Keep it smooth</legend><div class="seg" id="steady"></div><p class="hint" id="steadyT"></p></fieldset>
     <div class="pair"><fieldset><legend>Blur at speed</legend><div class="seg" id="smear"></div></fieldset><fieldset><legend>Mirrors in the cockpit</legend><div class="seg" id="mirrors"></div></fieldset></div>
-    <p id="drawn" role="status"></p>
-    <div id="repP"><p id="repT"></p><button type="button" id="repGo">Copy a report</button><p class="hint" id="repS" role="status">Does the game run badly here? Send this to the person who shared it with you. It says what computer this is and how the game ran, and nothing about you.</p></div>
+    <div id="now"><p id="drawn" role="status"></p><p id="repT"></p></div>
+    <p class="hint" id="repS" role="status">Does the game run badly here? Copy a report and send it to the person who shared the game with you. It says what computer this is and how the game ran, and nothing about you.</p>
   </div>
-  <div class="acts"><button class="go" id="lookOk">Done</button></div></dialog>
+  <div class="acts"><button class="go" id="lookOk">Done</button><button type="button" id="repGo">Copy a report</button></div></dialog>
 <dialog id="rep"><h2>Your report</h2><p class="hint">This browser does not let the game copy by itself. Copy the text from the box and paste it into a message.</p>
   <textarea id="repBox" readonly rows="9" spellcheck="false" aria-label="The report"></textarea><div class="acts"><button type="button" class="go" id="repOk">Close</button></div></dialog>
 <dialog id="tune"><h2 id="tuneN"></h2><p class="hint" id="tuneW"></p>

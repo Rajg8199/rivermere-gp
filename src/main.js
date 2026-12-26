@@ -1,4 +1,4 @@
-import { report } from './report.js';
+import { report as notes } from './report.js';
 import { buildTrack } from './track.js';
 import { layout, TRACKS } from './tracks.js';
 import { Race, rivalTimes, autopilot } from './race.js';
@@ -55,7 +55,7 @@ async function boot() {
   register(save.career); const p0 = plan(save); cover(p0); await Promise.all(['800 40px', 'italic 850 40px'].map(f => document.fonts.load(`${f} "Archivo Variable"`))).catch(() => {}); await step('Laying the tarmac', 0.1); if (!ENGINES[save.engine]) save.engine = SOUND.engine; if (save.style !== 'auto' && !STYLES[save.style]) save.style = SOUND.style;
   let T = buildTrack(layout(p0.track, p0.reverse)), built = p0.track + !!p0.reverse, view; const snd = new Sound(), music = new Music(), pv = new Preview(T, snd); snd.type = save.engine; snd.sky.theme = T.def.theme; music.style = pieceFor(save);
   await step('Planting the trees', 0.2); try { view = new View($('gl'), T, FONT); } catch (e) { console.error(e); $('loadT').textContent = document.createElement('canvas').getContext('webgl2') ? 'The circuit could not be built. Reload the page to try again.' : 'This browser could not start WebGL. Try turning on hardware acceleration.'; return; }
-  report.watch(view, save);
+  notes.watch(view, save);
   // The graphics chip can be taken away from a page: by Windows, when it was kept busy for too long, and by any system when its driver is renewed. The picture is gone then, so the game begins again by itself, with less detail when it was to blame
   const hurt = save.hurt && Date.now() - save.hurt.t < 9e5 ? save.hurt.n : 0; view.gone = () => { waiting = true; const n = hurt + 1, L = $('load'); save.hurt = { n, t: Date.now() }; store(); L.hidden = false; L.classList.remove('gone'); bar(0, n < 4 ? 'The graphics were reset. Starting again' : 'The graphics driver keeps stopping. Please update it, or try another browser'); if (n < 4) setTimeout(() => location.reload(), 1600); };
   const wish = () => save.picked && !hurt ? save.gfx : hurt > 1 || view.chipless ? 'low' : hurt && save.gfx !== 'low' ? 'medium' : save.gfx; view.quality(wish(), save.lines, save.steady); view.smear = save.smear; view.mirrors.on = save.mirrors; await step('Painting the sky', 0.32); await view.open(p0.time, p0.sky, patient(0.32, 0.45)); await step('Warming the engines', 0.45); { let k = 0; for (const _ of snd.prepare()) await step('Warming the engines', 0.45 + 0.2 * Math.min(1, ++k / 30)); }
@@ -106,7 +106,7 @@ async function boot() {
     const began = performance.now();
     wake(); const p = menu.plan, F = fieldOf(p.cars, p.team), all = F.length * 4; if (ready(F)) { await front('Building the cars'); for (let n = 1; ready(F); n++) { bar(0.25 * Math.min(1, n / all)); await breathe(); } }
     session(...how); pose(0); if (await view.warm(false, () => front('To the grid'), patient(0.25, 0.94))) bar(0.96); await suit(0.018);
-    report.grid(performance.now() - began, menu.plan);
+    notes.grid(performance.now() - began, menu.plan);
   });
   // the circuit is looked at in the menu, perhaps for the first time
   const scout = () => behind(async front => { pose(0); if (await view.warm(false, front, patient(0.2, 0.94))) await suit(0.024); });
@@ -281,7 +281,7 @@ async function boot() {
   const draw = dt => { pose(dt); if (indoors()) { if (album.length && dt) develop(); else if (!busy) ahead(dt); view.indoors(dt); } else view.draw(dt); };
   const frame = now => {
     requestAnimationFrame(frame); if (waiting) { last = now; return; } const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; inp.poll(); keys(); advance(dt); draw(state === 'pause' || state === 'photo' ? 0 : dt);
-    if (state === 'play' && !document.hidden) report.frame(real);
+    if (state === 'play' && !document.hidden) notes.frame(real);
     frames++; fpsT += real; if (fpsT > 2.5) { api.fps = frames / fpsT; frames = fpsT = 0; } if ((state === 'play' || state === 'ending') && !document.hidden && (!args.has('debug') || api.steady)) { view.pace.soft = music.busy ? 0.8 * view.pace.begin : 0; view.keep(real); relief(real); }
   };
   // for tests: ?debug=1 opens the game's controls to the browser console
