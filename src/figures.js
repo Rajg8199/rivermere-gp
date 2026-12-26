@@ -8,10 +8,10 @@ const DT = 1 / 120, fresh = (team, v, tune) => { const c = { car: TEAMS[team].ca
 export function measure(team, tune) {
   let c = fresh(team, 0, tune), t = 0, sprint = 0; while (t < 60) { drive(c, { throttle: 1 }); t += DT; if (!sprint && c.v >= 200 / 3.6) sprint = t; if (sprint && t > sprint + 9) c.drs = true; if (t > 20 && c.ax < 0.004) break; } const top = c.v * 3.6;
   c = fresh(team, 200 / 3.6, tune); const from = c.x; for (t = 0; c.v > 0.6 && t < 12; t += DT) drive(c, { brake: 1 }); const stop = c.x - from;
-  const v = 250 / 3.6, a = TEAMS[team].car.aero * (tune?.aero ?? 1) * (1 - (tune?.ride || 0) * 6), push = CAR.cl * a * v * v; return { top, sprint, stop, corner: CAR.mu * tyreGrip({ c: 'soft', wear: 0, t: 95 }) * (G + push / CAR.m) / G, press: push / G };
+  const v = 250 / 3.6, a = TEAMS[team].car.aero * (tune?.aero ?? 1) * (1 - (tune?.ride || 0) * 6), push = CAR.cl * a * v * v; return { top, sprint, stop, corner: CAR.mu * tyreGrip({ c: 'soft', wear: 0, t: 95 }) * (G + push / (CAR.m * (TEAMS[team].car.mass ?? 1))) / G, press: push / G };
 }
 // measured once, and again only when the car has changed, as the player's own does in a career
-const known = []; export const figures = () => TEAMS.map((t, i) => { const k = `${t.car.power} ${t.car.aero}`; if (known[i]?.k !== k) known[i] = { k, f: measure(i) }; return known[i].f; });
+const known = []; export const figures = () => TEAMS.map((t, i) => { const k = Object.values(t.car).join(); if (known[i]?.k !== k) known[i] = { k, f: measure(i) }; return known[i].f; });
 // one line for each figure: name, how to write it, and which way is better
 export const LINES = [['top', 'Top speed', v => `${Math.round(v)} km/h`, 1], ['sprint', '0 to 200 km/h', v => `${v.toFixed(2)} s`, -1], ['stop', '200 to 0 km/h', v => `${v.toFixed(1)} m`, -1], ['corner', 'Cornering grip', v => `${v.toFixed(2)} g`, 1], ['press', 'Downforce', v => `${Math.round(v)} kg`, 1]];
 // how full to draw the bar: the best car nearly fills it and the others fall short in proportion, stretched so that small differences can be seen

@@ -1,20 +1,20 @@
-import { CAR, G, TEAMS, MINE, STOCK, clamp, enter } from './spec.js';
+import { CAR, G, TEAMS, MINE, STOCK, clamp, enter, worth } from './spec.js';
 import { CALENDAR, drivers, scoreRound, standings } from './modes.js';
 import { lookOf } from './shop.js';
 // A career: the player's own team, from an empty garage to the front of the grid. Prize money pays for the car, and the car is really what the money bought:
 // every step below changes a number that the physics uses. No page or graphics code here, so the tests can play through whole seasons.
 export const STEPS = 6, PRICE = [1.5, 2.5, 4, 6, 8.5, 11.5], START = 6; // six steps for each department, what they cost and the money to begin with, in millions
-const V = 250 / 3.6, pct = v => `${Math.round(Math.abs(v) * 100)}%`, SHIFT = 60; // a gear change of a normal car, in thousandths of a second
+const V = 250 / 3.6, pct = v => `${Math.round(Math.abs(v) * 100)}%`, SHIFT = 50; // for how long a gear change of a normal car cuts the engine, in thousandths of a second
 // metres from 300 to 100 km/h, for a car that has only its brakes and weight changed
 const stopIn = c => { let v = 300 / 3.6, s = 0; const m = CAR.m * (c.mass ?? 1), dt = 0.005; while (v > 100 / 3.6) { v -= (0.9 * (c.stop ?? 1) * CAR.mu * (G + CAR.cl * v * v / m) + CAR.cd * v * v / m) * dt; s += v * dt; } return s; };
 export const PARTS = {
-  engine: { name: 'Engine', about: 'Faster on the straights', car: n => ({ power: 0.952 + 0.014 * n }), say: c => `${Math.round(CAR.power * c.power / 745.7)} hp`, brief: c => Math.round(CAR.power * c.power / 745.7) },
+  engine: { name: 'Engine', about: 'Faster on the straights', car: n => ({ power: 0.964 + 0.0115 * n }), say: c => `${Math.round(CAR.power * c.power / 745.7)} hp`, brief: c => Math.round(CAR.power * c.power / 745.7) },
   gearbox: { name: 'Gearbox', about: 'Shorter pauses between gears', car: n => ({ shift: 1.3 - 0.1 * n }), say: c => `${Math.round(SHIFT * c.shift)} ms for each change`, brief: c => Math.round(SHIFT * c.shift) },
   battery: { name: 'Battery', about: 'The boost lasts longer', car: n => ({ store: 0.85 + 0.075 * n }), say: c => `${(11 * c.store).toFixed(1)} s of boost`, brief: c => (11 * c.store).toFixed(1) },
-  wings: { name: 'Wings', about: 'More grip in fast corners', car: n => ({ aero: 0.945 + 0.0165 * n }), say: c => `${Math.round(CAR.cl * c.aero * V * V / G)} kg of downforce`, brief: c => Math.round(CAR.cl * c.aero * V * V / G) },
+  wings: { name: 'Wings', about: 'More grip in fast corners', car: n => ({ aero: 0.958 + 0.0135 * n }), say: c => `${Math.round(CAR.cl * c.aero * V * V / G)} kg of downforce`, brief: c => Math.round(CAR.cl * c.aero * V * V / G) },
   brakes: { name: 'Brakes', about: 'Brake later into every corner', car: n => ({ stop: 0.93 + 0.018 * n }), say: c => `${Math.round(stopIn(c))} m from 300 to 100 km/h`, brief: c => Math.round(stopIn(c)) },
   tyres: { name: 'Suspension', about: 'Kinder to the tyres', car: n => ({ wear: 1.18 - 0.07 * n }), say: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more tyre wear` : c.wear < 0.995 ? `${pct(1 - c.wear)} less tyre wear` : 'Normal tyre wear', brief: c => c.wear > 1.005 ? `${pct(c.wear - 1)} more` : c.wear < 0.995 ? `${pct(1 - c.wear)} less` : 'normal' },
-  chassis: { name: 'Chassis', about: 'Less weight to carry round', car: n => ({ mass: 1.024 - 0.008 * n }), say: c => `${Math.round(CAR.m * c.mass)} kg with the driver`, brief: c => Math.round(CAR.m * c.mass) },
+  chassis: { name: 'Chassis', about: 'Less weight to carry round', car: n => ({ mass: 1.018 - 0.006 * n }), say: c => `${Math.round(CAR.m * c.mass)} kg with the driver`, brief: c => Math.round(CAR.m * c.mass) },
   crew: { name: 'Pit crew', about: 'Quicker pit stops', car: n => ({ crew: 0.9 - 0.2 * n }), say: c => `${(2.5 + c.crew).toFixed(1)} s for a stop`, brief: c => (2.5 + c.crew).toFixed(1) },
 };
 export const carOf = parts => Object.assign({ frail: 1 }, ...Object.entries(PARTS).map(([k, p]) => p.car(clamp(parts?.[k] || 0, 0, STEPS))));
@@ -49,7 +49,7 @@ export function buy(ca, k) { const p = price(ca, k); if (p === null || p > ca.mo
 export function hire(ca, code) { if (!MATES.some(m => m.code === code)) return false; if (ca.pts[ca.mate] && code !== ca.mate) { ca.left = tenth((ca.left || 0) + ca.pts[ca.mate]); delete ca.pts[ca.mate]; } ca.mate = code; register(ca); return true; } // points already won stay with the team
 
 // ---- what is expected
-const quick = (car, w) => w.pace + (car.aero - 1) * 0.35 + (car.power - 1) * 0.3;
+const quick = (car, w) => w.pace + worth(car);
 // where the player's car belongs in the field, going by the cars alone
 export const rankOf = ca => { const me = quick(carOf(ca.parts), { pace: 0.002 }); let n = 1; for (const d of drivers(MINE, ca.cars)) { if (d.me) continue; const t = TEAMS[d.team], w = t.drivers.find(q => q[1] === d.code)[2]; if (quick(t.car, w) > me) n++; } return n; };
 // the sponsor asks for a little more than the car is worth, or for what the last three races have shown is possible

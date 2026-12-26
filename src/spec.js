@@ -32,6 +32,8 @@ export const TEAMS = [
 export const GRIDS = [8, 12, 16, 20];
 export const STOCK = TEAMS.length, MINE = STOCK, enter = team => { TEAMS[MINE] = team; }; // the ten teams everybody meets, and the place behind them for the player's own team in a career
 export const fieldOf = (cars, team) => { const n = Math.min(STOCK, Math.max(1, Math.round(cars / 2))), list = Array.from({ length: n }, (_, i) => i); if (team !== undefined && !list.includes(team)) list[n - 1] = team; return list; };
+// what a car is worth over a lap, on the same scale as a driver's pace: measured by driving it with each figure changed on its own
+export const worth = q => (q.aero - 1) * 0.35 + (q.power - 1) * 0.3 + (1 - (q.mass ?? 1)) * 0.4 + ((q.stop ?? 1) - 1) * 0.08 + (1 - (q.shift ?? 1)) * 0.006;
 export const EVEN = { power: 1, aero: 1, frail: 1 }; // time trials and drift challenges: the same car for everyone
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;

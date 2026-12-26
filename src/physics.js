@@ -64,7 +64,7 @@ export const downforce = c => CAR.cl * (c.car?.aero ?? 1) * (c.tune?.aero ?? 1) 
 
 // ---------------------------------------------------------------- the player's car
 export function stepPhysics(c, inp, dt, T, opt) {
-  const { m, a, b, L } = CAR, v = Math.hypot(c.vx, c.vy), vx = c.vx, av = Math.max(Math.abs(vx), 0.1), dir = Math.sign(vx || 1), tow = c.tow || 0;
+  const { a, b, L } = CAR, light = 1 - (c.car?.mass ?? 1), m = CAR.m * (1 - light), v = Math.hypot(c.vx, c.vy), vx = c.vx, av = Math.max(Math.abs(vx), 0.1), dir = Math.sign(vx || 1), tow = c.tow || 0;
 
   // air: downforce grows as the car is pressed closer to the road and moves forward under braking
   const old = c.sus, ground = 1 + 0.05 * clamp(-(old?.z || 0) / 0.03, 0, 1) - 0.012 - (c.tune?.ride || 0) * 6, bal = clamp(CAR.aeroFront - 3 * (old?.th || 0), 0.425, 0.475);
@@ -79,7 +79,8 @@ export function stepPhysics(c, inp, dt, T, opt) {
   // drift: the rear tyres are deliberately let go; the wheels counter-steer and the stick sets the angle
   const beta = Math.atan2(c.vy, av), sliding = inp.drift && v > 11 && c.canDrive !== false ? 1 : 0; c.dr = lerp(c.dr || 0, sliding, 1 - Math.exp(-dt * (sliding ? 9 : 3.2))); if (c.dr < 0.01) c.dr = 0;
   const dr = c.dr; c.beta = beta;
-  const capF = Math.max(150, muF * c.Ff * 0.985 * spread(u.f[0], u.f[1])), capR = Math.max(150, muR * c.Fr * 1.03 * spread(u.f[2], u.f[3]) * (1 - 0.08 * dr) * (1 - 0.42 * wild)); // a touch of safe understeer
+  const less = light * CAR.m * G / L; // a lighter car also presses less on its tyres
+  const capF = Math.max(150, muF * (c.Ff - less * b) * 0.985 * spread(u.f[0], u.f[1])), capR = Math.max(150, muR * (c.Fr - less * a) * 1.03 * spread(u.f[2], u.f[3]) * (1 - 0.08 * dr) * (1 - 0.42 * wild)); // a touch of safe understeer
 
   // steering: full input always asks for slightly more than the tyres have
   const steer = lerp(inp.steer * maxSteer(v, mu), clamp(beta + inp.steer * 0.2, -0.62, 0.62), dr); c.steer = steer;
@@ -107,8 +108,8 @@ export function stepPhysics(c, inp, dt, T, opt) {
   c.lock = 0;
   if (brake > 0.02 && Math.abs(vx) > 0.2) {
     const bf = capF * Math.sqrt(Math.max(0.12, 1 - useF * useF * 0.7)), br = capR * Math.max(0.24, 1 - useR * useR) * (1 - clamp((Math.abs(ar) - 0.11) * (opt.tc ? 8 : 4), 0, opt.tc ? 0.9 : 0.6));
-    const sf = Math.min(1, 0.95 * (c.tune?.bf ?? 1)), sr = Math.min(1, 0.86 * (c.tune?.br ?? 1)); Fxf -= brake * bf * sf * dir; Fxr -= brake * br * sr * dir;
-    if (brake > 0.95 && useF > 0.75 - 2 * Math.max(0, sf - 0.95)) c.lock = 0.6;
+    const bite = c.car?.stop ?? 1, set = Math.min(1, 0.95 * (c.tune?.bf ?? 1)), sf = Math.min(1, set * bite), sr = Math.min(1, 0.86 * (c.tune?.br ?? 1) * bite); Fxf -= brake * bf * sf * dir; Fxr -= brake * br * sr * dir;
+    if (brake > 0.95 && useF > 0.75 - 2 * Math.max(0, set - 0.95)) c.lock = 0.6;
   }
   const latF = Math.sqrt(Math.max(0.16, 1 - (Fxf / capF) ** 2)), latR = Math.sqrt(Math.max(0.1, 1 - (Fxr / capR) ** 2));
   Fyf *= latF; Fyr *= (1 - brake * (c.tune?.loose || 0)) * (opt.tc ? Math.max(latR, 0.82) : Math.max(latR, 0.72));
@@ -172,11 +173,11 @@ export function heatTyre(c, dt) { const t = c.tyre; t.t ??= 88; const damp = c.s
 export function gearbox(c, dt, manual = false, ask = 0) {
   const v = Math.max(0, c.vx ?? c.v), top = 7;
   c.gear = c.gear ?? 0; c.shift = Math.max(0, (c.shift || 0) - dt);
-  const at = g => v / GEARS[g] * 12000, rpm = at(c.gear);
+  const at = g => v / GEARS[g] * 12000, rpm = at(c.gear), up = 0.09 + 0.05 * (c.car?.shift ?? 1); // the engine is cut until 0.09 s are left
   if (manual) {
-    if (ask > 0 && c.gear < top) { c.gear++; c.shift = 0.14; c.shifted = 1; }
+    if (ask > 0 && c.gear < top) { c.gear++; c.shift = up; c.shifted = 1; }
     else if (ask < 0 && c.gear > 0) { if (at(c.gear - 1) < 12900) { c.gear--; c.shift = 0.1; c.shifted = -1; } else c.refused = 1; } // would over-rev the engine
-  } else if (rpm > 11700 && c.gear < top && !c.shift) { c.gear++; c.shift = 0.14; c.shifted = 1; }
+  } else if (rpm > 11700 && c.gear < top && !c.shift) { c.gear++; c.shift = up; c.shifted = 1; }
   else if (c.gear > 0 && at(c.gear - 1) < 10200 && !c.shift) { c.gear--; c.shift = 0.1; c.shifted = -1; }
   const clutch = c.gear === 0 && (c.throttle || 0) > 0.4 ? 8800 : 4000; // the clutch slips off the line to keep the engine in its power
   const target = Math.min(12250, Math.max(clutch, at(c.gear)) + (c.spin || 0) * 1800);

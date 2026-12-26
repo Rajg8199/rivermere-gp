@@ -122,12 +122,12 @@ export function stepRail(c, dt, race) {
   c.boosting = boost && v < target;
   if (c.boosting) c.battery = Math.max(0, c.battery - dt / 11 / (car.store ?? 1));
   const lat = v * v * Math.abs(T.lerpAt(T.lineK, s)), cap = latMax(v, CAR.mu * g) * (soft === 2 ? 0.6 : soft === 3 ? 0.62 : 1);
-  const cd = CAR.cd * (c.drs ? 0.8 : 1) * (1 - 0.2 * c.tow) * (1 + 0.12 * c.damage), drag = cd * v * v / CAR.m + 0.3 + 9.81 * T.slope[i];
+  const cd = CAR.cd * (c.drs ? 0.8 : 1) * (1 - 0.2 * c.tow) * (1 + 0.12 * c.damage), M = CAR.m * (car.mass ?? 1), drag = cd * v * v / M + 0.3 + 9.81 * T.slope[i];
   const trac = cap * 0.56 * Math.sqrt(Math.max(0.15, 1 - (lat / cap) ** 2)) * (1 - 0.2 * (c.spin || 0)); // spinning tyres push less
   const power = (c.retired ? 0 : 1) * (CAR.power * (car.power ?? 1) * (0.97 + 0.03 * c.skill) * powerAt(Math.min(12000, c.rpm || 9000)) * (c.shift > 0.09 ? 0.45 : 1) + (c.boosting ? CAR.boostPower : 0)) * (1 - 0.1 * c.damage);
   let a;
-  if (v < target) { a = Math.min(power / (CAR.m * Math.max(v, 8)), trac) - drag; c.throttle = 1; c.brake = 0; if (a * dt > target - v) a = (target - v) / dt; }
-  else { const need = (v - target) / 0.12; a = -Math.min(need, cap * (c.err?.over ? 0.5 : c.err?.kind === 'late' ? 0.65 : 0.92) + drag); c.brake = need > 6 ? 1 : 0; c.throttle = need > 2 ? 0 : 0.5; if (c.brake) c.battery = Math.min(1, c.battery + dt * 0.085); }
+  if (v < target) { a = Math.min(power / (M * Math.max(v, 8)), trac) - drag; c.throttle = 1; c.brake = 0; if (a * dt > target - v) a = (target - v) / dt; }
+  else { const need = (v - target) / 0.12; a = -Math.min(need, cap * (c.err?.over ? 0.5 : c.err?.kind === 'late' ? 0.65 : 0.92) * (car.stop ?? 1) + drag); c.brake = need > 6 ? 1 : 0; c.throttle = need > 2 ? 0 : 0.5; if (c.brake) c.battery = Math.min(1, c.battery + dt * 0.085); }
   c.battery = Math.min(1, c.battery + dt * 0.006);
   if (race.phase === 'grid') { a = 0; c.v = 0; }
   c.v = Math.max(0, v + a * dt); c.ax = lerp(c.ax || 0, a, 0.1); c.axr = a; c.harvest = c.brake ? 1 : 0;

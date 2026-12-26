@@ -1,4 +1,4 @@
-import { TEAMS, GRIDS, STEP5, levelOf, fieldOf } from './spec.js';
+import { TEAMS, GRIDS, STEP5, levelOf, fieldOf, worth } from './spec.js';
 import { TRACKS } from './tracks.js';
 // What can be raced, and in which conditions. No page or graphics code here, so the tests can use it.
 export const MODES = {
@@ -41,7 +41,7 @@ export function scoreRound(se, order, fast, out = []) { order.forEach((code, i) 
 export const standings = se => drivers(se.team, se.cars).map(d => ({ ...d, pts: se.pts[d.code] || 0, wins: se.wins[d.code] || 0 })).sort((a, b) => b.pts - a.pts || b.wins - a.wins).map((d, i) => ({ ...d, pos: i + 1 }));
 
 // A grid without qualifying: roughly in order of speed, with a few surprises, and the player always just behind the middle
-export function likelyGrid(team, cars = 8, rnd = Math.random) { const speed = d => { const t = TEAMS[d.team], w = t.drivers.find(q => q[1] === d.code)[2]; return w.pace + (t.car.aero - 1) * 0.35 + (t.car.power - 1) * 0.3 + (rnd() - 0.5) * 0.026; }, o = drivers(team, cars).filter(d => !d.me).map(d => [d.code, speed(d)]).sort((a, b) => b[1] - a[1]).map(d => d[0]); o.splice(cars >> 1, 0, 'YOU'); return o; }
+export function likelyGrid(team, cars = 8, rnd = Math.random) { const speed = d => { const t = TEAMS[d.team], w = t.drivers.find(q => q[1] === d.code)[2]; return w.pace + worth(t.car) + (rnd() - 0.5) * 0.026; }, o = drivers(team, cars).filter(d => !d.me).map(d => [d.code, speed(d)]).sort((a, b) => b[1] - a[1]).map(d => d[0]); o.splice(cars >> 1, 0, 'YOU'); return o; }
 
 // ---- ghost: time and distance from the centre line, every ten metres of the lap
 export const STEP = 10;
