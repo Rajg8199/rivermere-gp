@@ -1,4 +1,4 @@
-import { clamp, lerp, rng } from './spec.js';
+import { TEAMS, clamp, lerp, rng } from './spec.js';
 import { ENGINES, engineLoop, BANDS, SR } from './engines.js';
 import { band, level, low, mix, seam } from './dsp.js';
 import { EVENTS, LIFE, LOOPS, SPACE, shell, space } from './places.js';
@@ -133,8 +133,8 @@ export class Sound {
     // straight-cut gears sing with road speed, loudest when the engine goes quiet
     const gw = quiet ? 0 : clamp((spd - 6) / 30, 0, 1) * (1 - 0.72 * load) * (inside ? 0.02 : 0.011) * near; S(this.gw.f, 41 * spd * me.dop * (1 + 0.002 * Math.sin(t * 61))); S(this.gw.g, gw, 0.04); S(this.gw2.f, 97 * spd * me.dop); S(this.gw2.g, gw * 0.35, 0.04);
     if (c.shifted && !quiet) { if (c.shifted > 0) this.shot('crack', 0.34 * near * (0.6 + 0.4 * load), 0.95 + rand() * 0.15, this.engOut); else for (let i = 0; i < 1 + E.pops + rand() * 2; i++) this.shot('pop', (0.22 + rand() * 0.22) * near, (0.8 + rand() * 0.5) * E.scale ** 0.4, this.engOut, 0.015 + i * (0.03 + rand() * 0.03)); } c.shifted = 0;
-    this.lift = thr < 0.12 ? (this.lift || 0) + dt : 0; this.popT -= dt; if (!quiet && thr < 0.12 && c.rpm > 8300 && spd > 20 && this.popT < 0) { this.popT = (0.04 + rand() * 0.17) / E.pops * (1 + this.lift * 3); // unburnt fuel runs out: a burst, then stray cracks
-      this.shot('pop', (0.06 + rand() * 0.2) * near, (0.7 + rand() * 0.8) * E.scale ** 0.4, this.engOut); }
+    const fiery = TEAMS[c.team]?.look?.exhaust === 'flame' ? 1.8 : 1; /* an exhaust tuned for show, see shop.js */ this.lift = thr < 0.12 ? (this.lift || 0) + dt : 0; this.popT -= dt; if (!quiet && thr < 0.12 && c.rpm > 8300 && spd > 20 && this.popT < 0) { this.popT = (0.04 + rand() * 0.17) / E.pops / fiery * (1 + this.lift * 3); // unburnt fuel runs out: a burst, then stray cracks
+      this.shot('pop', (0.06 + rand() * 0.2) * near * Math.sqrt(fiery), (0.7 + rand() * 0.8) * E.scale ** 0.4, this.engOut); }
     // air: rises with the square of speed, buffets in another car's wake
     const buff = 1 + (c.tow || 0) * 0.7 * Math.sin(t * 41) * Math.sin(t * 17.3), wn = quiet || far ? 0 : v * v * (inside ? 0.78 : rig.mode === 2 ? 0.8 : 0.44); S(this.wind.g, wn * buff, 0.05); S(this.windF.frequency, 180 + v * 950, 0.06); S(this.hiss.g, wn * 0.24, 0.06);
     // tyres; rubber hardly squeals on a wet road
