@@ -3,7 +3,7 @@ import { layout, TRACKS } from './tracks.js';
 import { Race, rivalTimes, autopilot } from './race.js';
 import { TEAMS, TYRES, clamp, lerp, levelOf, fieldOf, smooth } from './spec.js';
 import { View } from './view.js';
-import { ready, repaint } from './carmodel.js';
+import { ready, repaint, refit } from './carmodel.js';
 import { CAMS } from './cameras.js';
 import { Sound } from './audio.js';
 import { Music, STYLES } from './music.js';
@@ -108,7 +108,8 @@ async function boot() {
   // the player's own team: its headquarters, and its paint shop, where the car in the garage is painted as the colours are chosen
   const hq = setupHQ({ save, store, changed: () => { menu.fill(); if (state === 'menu') change(); }, race: async () => { $('res').hidden = true; await change(); start(); }, repaint: () => { repaint(MINE); if (view.bay.team === MINE) view.bay.redo(); }, picture: () => { const b = view.bay, was = [b.team, b.tyre], keep = [b.at, b.to, b.view0, b.frame, b.framed, b.idle]; b.set(MINE, b.tyre, null); const c = ['quarter', 'rear'].map(k => view.photo(600, 392, () => { b.look(k, true); if (k === 'rear') { b.at.az -= 0.55; b.to.az = b.at.az; } b.compose(0, 0, 1.2); b.framed = [...b.frame]; view.indoors(0); })); if (was[0] !== MINE && was[0] >= 0) b.set(was[0], was[1], view.own || null); [b.at, b.to, b.view0, b.frame, b.framed, b.idle] = keep; return c; } });
   // the garage tab: always the player's own car, whatever has been chosen for the race
-  shop = setupWorkshop({ save, store, changed: () => menu.fill(), refit: (kinds, trying) => { register(save.career, trying); repaint(MINE); if (view.bay.team === MINE) view.bay.redo(); }, look: k => view.bay.look(k), found: () => hq.edit(true), paint: () => hq.edit(false), drive: () => { save.team = MINE; menu.pick(); menu.show('home'); } });
+  const tryOn = (kinds, trying) => { register(save.career, trying); refit(MINE, kinds); if (view.bay.team === MINE) view.bay.redo(true); };
+  shop = setupWorkshop({ save, store, changed: () => menu.fill(), refit: tryOn, look: k => view.bay.look(k), found: () => hq.edit(true), paint: () => hq.edit(false), drive: () => { save.team = MINE; menu.pick(); menu.show('home'); } });
   const panels = setupPanels({ keysAre: () => ui.keysAre(save.keys, save.keyNames), save, store, snd, music, pv, view, inp, wake, mood: () => mood, race: () => race, recar: () => { view.setCars(race.cars, race.safety?.car); dress(); } }); addEventListener('resize', () => { if (state === 'menu') frameCar(); }); panels.tuneIn();
 
   let before = 'race'; const pause = () => { if (state !== 'play') return; before = mood; feel('pause'); go('pause'); $('pause').showModal(); }, resume = () => { if (state !== 'pause') return; for (const d of ['pause', 'set', 'look', 'sound']) $(d).close(); panels.quiet(); inp.keys.clear(); inp.hits.length = 0; last = performance.now(); feel(before); go('play'); };
@@ -250,7 +251,7 @@ async function boot() {
     frames++; fpsT += real; if (fpsT > 2.5) { api.fps = frames / fpsT; frames = fpsT = 0; } if ((state === 'play' || state === 'ending') && !document.hidden && (!args.has('debug') || api.steady)) { view.pace.soft = music.busy ? 0.8 * view.pace.begin : 0; view.keep(real); }
   };
   // for tests: ?debug=1 opens the game's controls to the browser console
-  const api = { fps: 0, photo, duel, save, view, rig, snd, music, pv, inp, ui, menu, director, fire, ghosts, session, home, start, change, skipScene: skip, replay, midGrid, draw, get race() { return race; }, get state() { return state; }, get mood() { return mood; }, get T() { return T; }, get tape() { return tape; }, get pod() { return pod; }, get reel() { return reel; }, get busy() { return busy; }, useOwn: panels.useOwn, poll() { inp.poll(); keys(); }, skip(sec, dt = 1 / 60) { for (let t = 0; t < sec; t += dt) { advance(dt); pose(dt); } draw(1 / 60); }, dress, develop, get album() { return album; }, set auto(v) { auto = v; },
+  const api = { fps: 0, get shop() { return shop; }, hq, tryOn, photo, duel, save, view, rig, snd, music, pv, inp, ui, menu, director, fire, ghosts, session, home, start, change, skipScene: skip, replay, midGrid, draw, get race() { return race; }, get state() { return state; }, get mood() { return mood; }, get T() { return T; }, get tape() { return tape; }, get pod() { return pod; }, get reel() { return reel; }, get busy() { return busy; }, useOwn: panels.useOwn, poll() { inp.poll(); keys(); }, skip(sec, dt = 1 / 60) { for (let t = 0; t < sec; t += dt) { advance(dt); pose(dt); } draw(1 / 60); }, dress, develop, get album() { return album; }, set auto(v) { auto = v; },
     async ready() { while (!$('load').hidden || busy) await sleep(60); }, async pick(o) { await api.ready(); for (const [id, v] of Object.entries(o)) { if (id === 'level') { $('level').value = v; $('level').dispatchEvent(new Event('input')); } else [...document.querySelectorAll(`#${id} input`)].find(q => q.value === String(v)).click(); } await sleep(30); await api.ready(); }, until(f, max = 300) { let t = 0; while (!f() && t < max) { api.skip(0.25); t += 0.25; } return t; } }; if (args.has('debug')) window.GP = api;
   await step('Lights out soon', 0.95); home(); view.r.compile(view.scene, view.cam); while (busy) await sleep(30); draw(0.016); veil(null); duel.fromAddress(); addEventListener('hashchange', () => { if (state === 'menu') duel.fromAddress(); }); if (app) wake(); requestAnimationFrame(t => { last = t; frame(t); });
   setTimeout(() => music.prepare(touch), 400); // rendered by the browser's audio thread, so the menu stays smooth

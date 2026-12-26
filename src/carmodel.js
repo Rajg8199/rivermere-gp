@@ -19,14 +19,21 @@ const CARV = q => { q.vertexShader = q.vertexShader.replace('#include <common>',
   #endif
   vAx=nm[0]; vAy=nm[1]; vAz=nm[2]; }`); };
 const CARF = q => { q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>
-  varying vec4 vFin; varying vec3 vPo,vNo; flat varying vec3 vAx,vAy,vAz; float cH(vec3 p){ uvec3 q=uvec3(ivec3(floor(p)+4096.))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; return float((n^(n>>15))>>8)/16777216.; }`).replace('#include <map_fragment>', `
+  varying vec4 vFin; varying vec3 vPo,vNo; flat varying vec3 vAx,vAy,vAz; uniform vec4 uFin; uniform vec2 uShow; float cH(vec3 p){ uvec3 q=uvec3(ivec3(floor(p)+4096.))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; return float((n^(n>>15))>>8)/16777216.; }`).replace('#include <map_fragment>', `
   vec3 cPaint=pow(vColor.rgb,vec3(2.2)); float cDrawn=step(.25,vFin.w)*step(vFin.w,.75), cWeave=step(.75,vFin.w); { vec3 t=texture2D(map,vMapUv).rgb; if(cDrawn>.5){ cPaint=t; cWeave=1.-smoothstep(.0085,.018,max(t.r,max(t.g,t.b))); } }
   // carbon fibre: two bands over, two under, each a little rounded, so the cloth glints one way and then the other
   vec3 cA=abs(vNo); bool cTop=cA.y>max(cA.x,cA.z), cSide=cA.z>cA.x; vec2 cW=(cTop?vPo.xz:cSide?vPo.xy:vPo.zy)*190.; float cFw=length(fwidth(cW)), cFade=cWeave*(1.-smoothstep(.45,1.5,cFw)); vec2 cI=floor(cW), cF=fract(cW)-.5; float cOver=step(mod(cI.x+cI.y,4.),1.5), cSpark=(1.-cWeave)*cDrawn*(1.-smoothstep(.3,1.1,length(fwidth(vPo*700.))));
-  cPaint*=mix(1.,cOver>.5?1.75-2.2*cF.y*cF.y:.7-1.4*cF.x*cF.x,cFade); diffuseColor.rgb=cPaint;`).replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vFin.x,mix(vFin.x,cOver>.5?.34:.5,cFade),cWeave);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(vFin.y,.35,cWeave*cDrawn);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-  if(cFade>.01){ vec3 a=cTop||cSide?vAx:vAz, b=cTop?vAz:vAy; normal=normalize(normal+(cOver>.5?b*cF.y:a*cF.x)*.62*cFade); } else if(cSpark>.01){ vec3 p=vPo*700.; normal=normalize(normal+(vec3(cH(p),cH(p+91.),cH(p+37.))-.5)*.16*cSpark); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat*=vFin.z;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+  cPaint*=mix(1.,cOver>.5?1.75-2.2*cF.y*cF.y:.7-1.4*cF.x*cF.x,cFade);
+  // the finish of the paint, on everything that is painted: uFin is how rough, metallic and lacquered it is and how much it glitters; uShow how much it changes colour, and how much of a mirror it is
+  float cCoat=max(cDrawn*(1.-cWeave),step(.95,vFin.z)*step(vFin.w,.25)*step(vFin.y,.5))*step(0.,uFin.x), cTurn=0.; if(uShow.x>0.){ cTurn=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),1.15)*cCoat; vec3 cHue=.5+.5*cos(6.2832*(cTurn*.95+vec3(.02,.36,.69))+dot(cPaint,vec3(2.1,1.2,3.4))); cPaint=mix(cPaint,cHue*(.22+.6*dot(cPaint,vec3(.3,.59,.11))+.18*max(cPaint.r,max(cPaint.g,cPaint.b))),uShow.x*smoothstep(.04,.75,cTurn)); }
+  cPaint=mix(cPaint,mix(cPaint,vec3(1.),.42)*1.15,uShow.y*cCoat); diffuseColor.rgb=cPaint;`).replace('#include <color_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(vFin.x,mix(vFin.x,cOver>.5?.34:.5,cFade),cWeave),uFin.x,cCoat);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(mix(vFin.y,.35,cWeave*cDrawn),uFin.y,cCoat);').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  if(cFade>.01){ vec3 a=cTop||cSide?vAx:vAz, b=cTop?vAz:vAy; normal=normalize(normal+(cOver>.5?b*cF.y:a*cF.x)*.62*cFade); } else if(cSpark>.01){ vec3 p=vPo*700.; normal=normalize(normal+(vec3(cH(p),cH(p+91.),cH(p+37.))-.5)*.16*cSpark); }
+  if(uFin.w*cCoat>.01){ vec3 p=vPo*330.; float k=1.-smoothstep(.5,2.6,length(fwidth(p))); normal=normalize(normal+(vec3(cH(p),cH(p+91.),cH(p+37.))-.5)*uFin.w*k); }`).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat*=vFin.z*mix(1.,uFin.z,cCoat);').replace('#include <aomap_fragment>', `#include <aomap_fragment>
   { float ao=vColor.a, nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.), so=clamp(pow(nv+ao,exp2(-16.*material.roughness-1.))-1.+ao,0.,1.); reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=so; reflectedLight.directDiffuse*=mix(.5,1.,ao); reflectedLight.directSpecular*=mix(.35,1.,ao); clearcoatSpecularIndirect*=clamp(pow(nv+ao,.32)-1.+ao,0.,1.); clearcoatSpecularDirect*=mix(.3,1.,ao); }`); };
-export const lacquer = map => { const m = new THREE.MeshPhysicalMaterial({ name: 'car', map, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15, onBeforeCompile: q => { CARV(q); CARF(q); } }); return weatherize(m, 'car'); };
+// roughness, metal, lacquer and glitter of each finish, then how much it changes colour and how much of a mirror it is. Below zero: every part keeps its own
+const FINISH = { gloss: [-1, 0, 1, 0, 0, 0], satin: [0.46, 0.12, 0.05, 0, 0, 0], flake: [0.3, 0.72, 1, 0.55, 0, 0], pearl: [0.3, 0.35, 1, 0.12, 0.85, 0], chrome: [0.055, 1, 0, 0, 0, 1] };
+const finishAs = (m, name) => { const f = FINISH[name] || FINISH.gloss; m.userData.fin.value.set(f[0], f[1], f[2], f[3]); m.userData.show.value.set(f[4], f[5]); return m; };
+export const lacquer = map => { const fin = { value: new THREE.Vector4() }, show = { value: new THREE.Vector2() }, m = new THREE.MeshPhysicalMaterial({ name: 'car', map, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.045, envMapIntensity: 1.15, onBeforeCompile: q => { q.uniforms.uFin = fin; q.uniforms.uShow = show; CARV(q); CARF(q); } }); Object.assign(m.userData, { fin, show }); return weatherize(finishAs(m), 'car'); };
 // rubber: print on the sides in the colour of the compound, grain or grooves on the tread
 const rubberMat = font => { const m = new THREE.MeshStandardMaterial({ name: 'rubber', color: 0xffffff, roughness: 0.86, envMapIntensity: 0.9 }), U = { tSide: { value: tyreSheet(font) }, tTread: { value: treadSheet() } }; U.tSide.value.anisotropy = 16; m.onBeforeCompile = q => { Object.assign(q.uniforms, U);
   q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 print; attribute vec3 look; varying vec3 vPrint,vLook,vPo; varying vec2 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPrint=print; vLook=look; vPo=position; vT=uv;');
@@ -61,13 +68,20 @@ function contactMap(g) {
   const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255 * Math.min(1, src[i] * 0.98); const t = new THREE.DataTexture(d, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
 // Paint and helmets are made the first time a team is needed. One sheet of paint at full size takes 28 MB, so phones and the teams that only join the bigger grids get it at half size.
-const paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small || team > 3 ? 0.5 : 1, m = lacquer(paintOf(team, size)); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
+const paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small || team > 3 ? 0.5 : 1, m = finishAs(lacquer(paintOf(team, size)), TEAMS[team].look?.finish); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
 // the player's own car is seen from close by, so it always gets the large sheet
 export function sharpen(team) { const m = skinOf(team); if (shared.small || m.userData.size === 1) return; m.map.dispose(); m.map = paintOf(team, 1); m.userData.size = 1; }
+// a car has new parts (see shop.js): only what they touch is made again, when it is next needed
+const BODY = ['front', 'rear', 'cover', 'mirrors', 'halo', 'exhaust'], DRIVER = ['suit', 'helmet'];
+export function refit(team, kinds) {
+  const m = shared.skins[team], h = shared.helmets[team], any = l => kinds.some(k => l.includes(k)); if (m && any(['finish'])) finishAs(m, TEAMS[team].look?.finish); if (m && any(['decal'])) { m.map.dispose(); m.map = paintOf(team, m.userData.size); } if (h && any(['helmet'])) { h.map.dispose(); h.map = helmet(TEAMS[team]); }
+  if (any(DRIVER)) delete shared.driver[team]; if (any(BODY)) unbuild(team); if (any(['rims'])) unrim(team);
+}
+const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
+const unrim = team => { for (const w of shared.sets) for (const a of w.axles) { for (const o of a.rim[team] || []) { w.scene.remove(o); o.geometry.dispose(); o.dispose(); } delete a.rim[team]; } };
 // a team has new colours: its paint, helmet, rims and coloured parts are made again when they are next needed
 export function repaint(team) {
-  const m = shared.skins[team], h = shared.helmets[team]; if (m) { m.map.dispose(); m.map = paintOf(team, m.userData.size); } if (h) { h.map.dispose(); h.map = helmet(TEAMS[team]); } delete shared.driver[team]; const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) delete all[k];
-  for (const w of shared.sets) for (const a of w.axles) { for (const o of a.rim[team] || []) { w.scene.remove(o); o.geometry.dispose(); o.dispose(); } delete a.rim[team]; }
+  refit(team, ['decal', 'finish', 'rims', ...BODY, ...DRIVER]);
 }
 // makes one missing piece of a team's car, and says whether there was one: the menu calls this now and then, so that a big grid does not have to be built all at once
 export function ready(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) if (!shared.geo[t + k]) { carGeo(t, k); return true; } } return false; }
@@ -92,9 +106,10 @@ export class CarView {
     const root = this.root = new THREE.Group(), body = this.body = new THREE.Group(), shell = this.shell = new THREE.Group(), skin = skinOf(team); root.add(body); body.add(shell); root.rotation.order = 'YZX'; this.team = team; this.level = -1; this.names = show ? ['show', ...PARTS] : PARTS; this.first = show ? -1 : 0;
     const mk = (geo, mat, to = shell) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; to.add(m); return m; };
     this.flap = new THREE.Group(); this.flap.position.set(...FLAP); shell.add(this.flap);
-    this.levels = this.names.map(k => { const g = carGeo(team, k), a = mk(g.body, skin), b = mk(g.flap, skin, this.flap); a.visible = b.visible = false; return [a, b]; });
+    // the car in the garage is only ever seen from close by, so its plainer shapes wait until somebody asks for them
+    this.make = i => this.levels[i] ||= (() => { const g = carGeo(team, this.names[i]), a = mk(g.body, skin), b = mk(g.flap, skin, this.flap); a.visible = b.visible = false; return [a, b]; })(); this.levels = this.names.map(() => null); if (!show) this.names.forEach((_, i) => this.make(i));
     // plainer shapes that only the sun sees, for the shadow
-    const far = carGeo(team, 'far'), bare = g => shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), ghost = (g, to) => { const s = new THREE.Mesh(bare(g), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); return s; }; this.bare = bare; this.lost = 0; this.dark = ghost(carGeo(team, 'mid').body, shell); ghost(far.flap, this.flap);
+    const far = carGeo(team, show ? 'show' : 'far'), bare = g => shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), ghost = (g, to) => { const s = new THREE.Mesh(bare(g), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); return s; }; this.bare = bare; this.lost = 0; this.dark = ghost(carGeo(team, show ? 'show' : 'mid').body, shell); ghost(far.flap, this.flap);
     const d = driverGeo(team); this.driver = new THREE.Group(); shell.add(this.driver); mk(d.driver, skin, this.driver); mk(shared.helmetG, helmetSkin(team), this.driver).position.set(...HEAD);
     this.wheel = mk(d.wheel, skin); this.wheel.position.set(...HANDS); this.wheel.rotation.order = 'ZXY'; this.wheel.rotation.z = -0.32;
     // the second car of each team carries a yellow camera, as in the real thing
@@ -103,9 +118,9 @@ export class CarView {
     const sh = new THREE.Mesh(shared.blobG, shared.blob); sh.renderOrder = 2; root.add(sh); this.spin = 0; this.lod(0);
   }
   // 0 is the most detailed shape this view has
-  lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.levels.forEach(([a, b], k) => { a.visible = b.visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
+  lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.make(i); this.levels.forEach((l, k) => { if (l) l[0].visible = l[1].visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
   // take parts off, or put them all back: lost holds one bit for each missing part, as in breakage.js
-  strip(lost) { this.lost = lost; this.levels.forEach(([a], i) => { a.geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); }
+  strip(lost) { this.lost = lost; this.levels.forEach((l, i) => { if (l) l[0].geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); }
   get far() { return this.level >= this.levels.length - 1; }
   // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two
   detail(px) { const edge = this.names.length > 3 ? [0, 95, 34] : [95, 34], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
