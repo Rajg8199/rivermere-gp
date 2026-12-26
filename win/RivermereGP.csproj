@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <!-- The Windows app. win/build.ps1 builds it together with the game and the installer -->
+  <PropertyGroup>
+    <!-- .NET Framework 4.8 belongs to Windows 10 and 11, so nobody has to install anything for it -->
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Rivermere GP</AssemblyName>
+    <RootNamespace>RivermereGP</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Rivermere GP</Product>
+    <AssemblyTitle>Rivermere GP</AssemblyTitle>
+    <Company>Rivermere GP</Company>
+    <Description>A 3D formula racing game</Description>
+    <Copyright>All circuits, teams, drivers and sponsors are fictional.</Copyright>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" GeneratePathProperty="true" />
+    <EmbeddedResource Include="icon.ico" LogicalName="icon.ico" />
+    <EmbeddedResource Include="door.js" LogicalName="door.js" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the game itself, made by npm run build -->
+    <Content Include="..\dist\rivermere-gp.html" Link="game\game.html" CopyToOutputDirectory="Always" />
+    <Content Include="..\THIRD-PARTY-NOTICES.md" Link="licences\Parts of the game.txt" CopyToOutputDirectory="Always" />
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licences\WebView2.txt" CopyToOutputDirectory="Always" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''" />
+  </ItemGroup>
+</Project>
