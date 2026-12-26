@@ -71,7 +71,7 @@ async function boot() {
   const SCENES = ['intro', 'podium', 'replay'];
   const go = s => { state = s; if (s !== 'play') thumbs?.release(); const play = s === 'play', scene = SCENES.includes(s); inp.live = play; view.pace.calm(play ? 4 : 2.5); $('menu').hidden = s !== 'menu'; $('hud').hidden = !(play || s === 'pause' || (s === 'ending' && !director.on)); $('res').hidden = s !== 'results'; $('photo').hidden = s !== 'photo'; $('touch').hidden = !(touch && play); $('skip').hidden = !scene; document.body.classList.toggle('cine', scene); document.body.classList.toggle('touching', touch); if (s === 'pause') snd.hush(); app?.postMessage(s); };
   const wake = () => { const ac = snd.start(); if (ac) music.start(ac, snd.master); }; // browsers only allow sound after a click or key press
-  for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, { once: true });
+  { const signs = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], rouse = () => { wake(); if (snd.ac?.state === 'running') for (const e of signs) removeEventListener(e, rouse); }; for (const e of signs) addEventListener(e, rouse); } /* an iPhone only counts a finished tap */
   // small sounds for the menus. A label and the box inside it both report the same click, so the second is ignored
   let tapT = 0; document.addEventListener('click', e => { const b = e.target.closest?.('button, label, [role=tab], a'); if (!b || b.closest('#touch') || b.disabled || e.timeStamp - tapT < 70) return; tapT = e.timeStamp; if (b.closest('#menu') && b.matches('[type=submit]')) snd.tap('launch', 0.7); else if (b.matches('.go, [role=tab]') || b.querySelector?.('img')) snd.tap('pick'); else if (/^(quit|setOk|sndOk)$/.test(b.id)) snd.tap('back'); else snd.tap('tick', 0.45); }, true);
 
