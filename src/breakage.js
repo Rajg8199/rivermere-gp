@@ -5,10 +5,10 @@ export const FRONT = 15, REAR = 112, BITS = Object.values(PART);
 // the part that a point of the bodywork belongs to, or 0 for everything that stays on. x forwards, y up, z to the right, in metres
 export function partAt(x, y, z) {
   const w = Math.abs(z), left = z < 0;
-  if (x > 2.19 && y < 0.4 && w > 0.158) return w > 0.6 ? (left ? 1 : 2) : left ? 4 : 8;
+  if (x > 2.19 && (y < 0.4 || w > 0.25 && y < 0.5) && w > 0.158) return w > 0.6 ? (left ? 1 : 2) : left ? 4 : 8;
   if (x < -1.69 && y > 0.34 && w > 0.458) return left ? 16 : 32;
   if (x < -1.765 && y > 0.74) return 64;
-  return w > 0.43 && w < 0.64 && x > 0.55 && x < 0.68 && y > 0.735 ? (left ? 128 : 256) : 0;
+  return w > 0.43 && w < 0.7 && x > 0.55 && x < 0.76 && y > 0.735 ? (left ? 128 : 256) : 0;
 }
 // corner: 0 front left, 1 front right, 2 rear left, 3 rear right. much: how hard it was hit, 1 is a very big crash. side: from 0 to 1, how much of the blow came from the side. Gives the parts that went
 export function wound(c, corner, much, side = 0) {
