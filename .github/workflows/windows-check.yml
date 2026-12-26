@@ -1,0 +1,33 @@
+# The game in real browsers on a real Windows computer, drawn the way Windows draws (Direct3D). There is no graphics chip there, so pictures are slow; what counts is that everything works, that nothing stands still for long, and what Windows says about our graphics programs.
+name: Windows check
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-check]
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: chrome-direct3d, browser: chrome, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
+          - { name: chrome-warp, browser: chrome, flags: '--use-angle=d3d11-warp,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
+          - { name: edge-direct3d, browser: edge, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
+          - { name: chrome-as-it-is, browser: chrome, flags: '' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: What this computer draws with
+        shell: pwsh
+        run: Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion, VideoModeDescription
+      - name: A first visit
+        shell: bash
+        run: node test/browser.mjs dist browser=${{ matrix.browser }} "flags=${{ matrix.flags }}" size=960x540 race=8 rounds=6 every=10 limit=900 shot=visit-${{ matrix.name }}.jpg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'visit-${{ matrix.name }}', path: visit-*.jpg, if-no-files-found: ignore }
