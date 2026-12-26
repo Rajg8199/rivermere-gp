@@ -16,10 +16,16 @@ jobs:
           - { name: chrome-warp, browser: chrome, flags: '--use-angle=d3d11-warp,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
           - { name: edge-direct3d, browser: edge, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
           - { name: chrome-as-it-is, browser: chrome, flags: '' }
+          - { name: chrome-before, browser: chrome, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox', version: b3a41e4 } # the version before the freeze was fixed, to compare
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - name: An earlier version of the game
+        if: matrix.version
+        shell: bash
+        run: git checkout ${{ matrix.version }} -- src build.mjs web assets package.json package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build
       - name: What this computer draws with
