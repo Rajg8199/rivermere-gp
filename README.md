@@ -1,6 +1,6 @@
 # Rivermere GP
 
-A 3D formula racing game that runs in the browser and as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2 MB that also works offline.
+A 3D formula racing game that runs in the browser and as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
 
 **[Play it in your browser](https://rivermere-gp.vercel.app)**
 
@@ -20,15 +20,36 @@ Each one can be driven in both directions, by day, at sunset or at night, in dry
 | ![Al Zahra](assets/cards/zahra.webp) | ![Kessel](assets/cards/kessel.webp) |
 | Long straights around a desert oasis, 5.400 km | Lakeside village and a high plateau, 4.300 km |
 
+| Thornwick |
+| --- |
+| ![Thornwick](assets/cards/thornwick.webp) |
+| Autumn forest, a castle and a river, 4.960 km |
+
 ## What you can do
 
-- **Grand Prix:** seven rivals, qualifying, tyre wear, pit stops, damage, penalties and flags
-- **Championship:** six rounds with points for every place
-- **Elimination:** the last car drops out every 30 seconds
-- **Time trial:** alone against the ghost of your best lap
+- **Grand Prix:** 8 to 20 cars from ten teams, with qualifying, tyre wear, pit stops, damage, penalties, flags and a safety car
+- **Career:** your own team, from the back of the grid to the front, season by season
+- **Championship:** seven rounds with points for every place
+- **Elimination:** the last car drops out again and again until one is left
+- **Time trial:** alone against the ghost of your best lap, or against a friend's lap that came as a link
 - **Drift challenge:** two minutes to score with long, clean slides
 
-There is also a garage to look at each team's car, a highlights replay, five camera views, an engineer on the radio, and five original pieces of music that follow the race.
+### The garage
+
+Every race pays prize money. Spend it on your own car:
+
+- **Upgrades** make it quicker: engine, gearbox, battery, wings, brakes, suspension, chassis and pit crew, six steps each
+- **Accessories** change how it looks: wheels, wings, engine covers, mirrors, halo, paint finishes, decals, helmets, exhausts and more. Try anything on before you buy it, and swap parts whenever you like
+
+![Your own car in the garage](docs/garage.jpg)
+
+### On the road
+
+- A racing line that shows where to brake, if you want it
+- Parts that break off, crews that change your wheels, and mirrors that work
+- Five kinds of tyre, with inters for a damp road, and a car setup for each circuit
+- Photo mode, a highlights replay, five camera views and an engineer on the radio
+- Five original pieces of music that follow the race
 
 ![The home screen](docs/home.jpg)
 
@@ -63,11 +84,12 @@ This makes `Rivermere GP.app` for Apple silicon and Intel Macs with macOS 14 or 
 | DRS wing | E, when it lights up | X |
 | Change view | C, or hold V to look back | Y |
 | Manual gears | Z down, X up | LB and RB |
-| Pit stop | P, then 1 to 4 for soft, medium, hard or wet | D-pad down |
+| Pit stop | P, then 1 to 5 for soft, medium, hard, inter or wet | D-pad down, left and right for the tyres |
 | Back on track | R | |
+| Racing line | G | |
 | Music, pause | M, Esc | |
 
-New to it? Set Driving help to Full in the settings, and the car brakes for corners by itself.
+Every key can be changed in the settings. New to it? Set Driving help to Full there, and the car brakes for corners by itself.
 
 ## Tests
 
@@ -75,20 +97,22 @@ New to it? Set Driving help to Full in the settings, and the car brakes for corn
 npm test
 ```
 
-Runs the driving, rivals, race rules, sound, music and scenery checks at the same time, in about half a minute.
+Runs the driving, rivals, race rules, career, garage, sound, music and scenery checks at the same time, in a little over a minute.
 
 ## Where things are
 
 | Files in `src` | What they do |
 | --- | --- |
-| `physics.js`, `race.js`, `ai.js`, `trouble.js` | Driving, race rules, and rivals who make mistakes |
-| `tracks.js`, `track.js` | The four circuits |
-| `world.js`, `harbour.js`, `oasis.js`, `valley.js` | Scenery |
-| `bodywork.js`, `carmodel.js`, `livery.js` | The cars and their paint |
+| `physics.js`, `race.js`, `ai.js`, `trouble.js`, `safety.js` | Driving, race rules, rivals who make mistakes, and the safety car |
+| `tracks.js`, `track.js` | The five circuits |
+| `world.js`, `harbour.js`, `oasis.js`, `valley.js`, `woods.js` | Scenery |
+| `bodywork.js`, `wheelshape.js`, `carmodel.js`, `livery.js` | The cars and their paint |
+| `career.js`, `shop.js`, `workshop.js`, `hq.js` | Money, upgrades, accessories and your team |
 | `view.js`, `finish.js`, `pace.js` | Drawing, and keeping it smooth |
 | `engines.js`, `audio.js`, `places.js` | Engine and race sound |
 | `score.js`, `studio.js`, `music.js` | Music |
 | `ui.js`, `menu.js`, `panels.js` | Race display and menus |
+| `challenge.js`, `photo.js`, `keys.js` | Challenge links, photo mode and your own keys |
 
 `mac` holds the Mac app and `test` the tests.
 
