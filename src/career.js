@@ -28,6 +28,17 @@ export const MATES = [
 ];
 export const PRIZES = [10, 8, 6.5, 5.5, 5, 4.5, 4, 3.6, 3.2, 2.9, 2.6, 2.4, 2.2, 2, 1.8, 1.6, 1.5, 1.4, 1.3, 1.2], YEAR = [30, 24, 20, 17, 14, 12, 10, 8.5, 7.5, 6.5], BONUS = 1.5; // for each car by its place, for the team at the end of the season, and from the sponsor
 const tenth = v => Math.round(v * 10) / 10;
+// ---- one pocket for everything: races of every kind pay into it, and the garage takes from it. Without a team of one's own it is kept until there is one
+export const purse = save => save.career ? save.career.money : save.purse || 0;
+export function earn(save, v) { const m = Math.max(0, tenth(purse(save) + v)); if (save.career) save.career.money = m; else save.purse = m; return m; }
+// what a race outside the career pays the driver: more for a hard field, a long race and many rivals. q: { mode, place, cars, laps, level, fast, clean } or, in a drift challenge, { mode, medal }, or in a time trial { mode, best, beat }
+const LONGER = { 3: 1, 5: 1.5, 10: 2.6 }, MEDAL = { Gold: 2, Silver: 1.2, Bronze: 0.6 }, TABLE = [12, 8, 5, 3, 2];
+export function winnings(q) {
+  const lines = [], add = (k, v) => { v = tenth(v); if (v >= 0.1) lines.push([k, v]); };
+  if (q.mode === 'drift') add('medal', MEDAL[q.medal] || 0); else if (q.mode === 'trial') { if (q.best) add('best', 0.4); if (q.beat) add('beat', 0.8); }
+  else { add('prize', (PRIZES[q.place - 1] ?? 1) * 0.35 * (0.6 + 0.8 * q.level / 100) * (q.mode === 'knockout' ? 1.3 : LONGER[q.laps] || 1) * (0.55 + 0.45 * q.cars / 20)); if (q.fast) add('fast', 0.3); if (q.clean) add('clean', 0.3); if (q.table) add('table', TABLE[q.table - 1] || 0); }
+  return { lines, sum: tenth(lines.reduce((a, l) => a + l[1], 0)) };
+}
 
 export const PAINTS = [['aldane', 'Spear'], ['solenne', 'Arrow'], ['ostrel', 'Wave'], ['bellmar', 'Sash'], ['kestane', 'Split'], ['quillan', 'Bolt'], ['halden', 'Blade'], ['corvane', 'Block'], ['tavora', 'Tiger']];
 export const COLOURS = [['Red', '#d3161d'], ['Orange', '#ff7a0a'], ['Yellow', '#ffc60b'], ['Lime', '#b4ec1c'], ['Green', '#0a7a4c'], ['Teal', '#0aa79b'], ['Sky', '#12a3dd'], ['Blue', '#1246d6'], ['Violet', '#6a35d9'], ['Pink', '#ff4f93'], ['White', '#eceeee'], ['Silver', '#9aa3ad'], ['Black', '#1b1d22']];

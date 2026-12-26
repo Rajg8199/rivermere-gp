@@ -84,7 +84,7 @@ export function repaint(team) {
   refit(team, ['decal', 'finish', 'rims', ...BODY, ...DRIVER]);
 }
 // makes one missing piece of a team's car, and says whether there was one: the menu calls this now and then, so that a big grid does not have to be built all at once
-export function ready(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) if (!shared.geo[t + k]) { carGeo(t, k); return true; } } return false; }
+export function ready(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { carGeo(t, k); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
 export function carMaterials(font) {
   shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); shared.led = led();
   shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()];
