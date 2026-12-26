@@ -9,15 +9,22 @@ export class Pace {
   // low, top: the smallest and largest share of the full size; k: where to begin
   set(low, top, k = top) { this.low = low; this.top = top; this.k = this.begin = clamp(near(k), low, top); this.fps = 0; this.fail = null; this.giveUp = 20; this.calm(); }
   // forget what was measured: after a pause, a change of scene, or anything else that says nothing about the speed of drawing. s: seconds to look away
-  calm(s = REST) { this.list = []; this.away = s; this.bad = this.good = 0; this.trial = null; }
+  calm(s = REST, sure = 0) { this.list = []; this.away = s; this.sure = sure; this.bad = this.good = 0; this.trial = null; }
+  // collects pictures until there are enough to judge: fewer will do when each of them takes long
+  enough(real) { const n = this.list.push(real); return n >= WINDOW || (n >= 14 && this.list.reduce((a, b) => a + b, 0) > 1.2); }
   // real: seconds since the last picture. Gives the new share when it should change, otherwise null
   tick(real) {
-    if (this.fail) this.fail.t += real; if (this.away > 0) { this.away -= real; return null; } if (real > 0.25) { this.calm(0.5); return null; }
-    if (this.list.push(real) < WINDOW) return null;
+    if (this.fail) this.fail.t += real; if (this.away > 0) {
+      this.away -= real; if (!this.sure || real > 0.25 || !this.enough(real)) return null;
+      // looking away because the size was not to blame (sure: how long a picture took then). When everything gets much slower meanwhile, that no longer holds
+      const l = this.list.sort((a, b) => a - b), mean = l.slice(0, -2).reduce((a, b) => a + b, 0) / (l.length - 2); this.list = []; if (mean > this.sure * 1.3 && mean > LATE) { this.calm(0.05); this.giveUp = 20; } return null;
+    }
+    if (real > 0.25) { this.calm(0.5); return null; }
+    if (!this.enough(real)) return null;
     // one or two long pictures come from loading or from other programs. What counts is whether pictures are late again and again
     const l = this.list.sort((a, b) => a - b), mean = l.slice(0, -2).reduce((a, b) => a + b, 0) / (l.length - 2); this.fps = l.length / l.reduce((a, b) => a + b, 0); this.list = []; if (!this.on) return null;
     // did the last step down help? If a smaller picture is no quicker even at the second look, the size was not the reason: put it back, and leave it alone for longer each time
-    if (this.trial) { const { first, was } = this.trial; if (mean <= LATE || mean < was * 0.965) this.trial = null; else if (++this.trial.looks < 2) return null; else { const k = this.to(first); this.calm(this.giveUp); this.giveUp = Math.min(300, this.giveUp * 2.5); this.fail = null; return k; } }
+    if (this.trial) { const { first, was } = this.trial; if (mean <= LATE || mean < was * 0.965) this.trial = null; else if (++this.trial.looks < 2) return null; else { const k = this.to(first); this.calm(this.giveUp, mean); this.giveUp = Math.min(300, this.giveUp * 2.5); this.fail = null; return k; } }
     if (mean > LATE) {
       this.good = 0; if (++this.bad < 2 || this.k <= Math.max(this.low, this.soft) + 1e-6) return null; this.bad = 0; const first = this.k, again = this.fail && this.k >= this.fail.k - 1e-6; this.fail = { k: this.k, t: 0, wait: again ? Math.min(300, this.fail.wait * 2) : 15 };
       const to = clamp(near(this.k * clamp(Math.sqrt(0.0162 / mean), 0.8, 0.95) - 1e-6), Math.max(this.low, Math.min(this.k, this.soft)), Math.max(this.low, this.k - STEP)), k = this.to(to); this.trial = { first, was: mean, looks: 0 }; return k;
