@@ -122,8 +122,9 @@ async function boot() {
   document.addEventListener('visibilitychange', () => { if (args.has('debug')) return; if (document.hidden) { pause(); snd.ac?.suspend(); } else snd.ac?.resume(); });
   const thumbs = setupTouch(inp); setupInstall();
   // on a phone the game takes the whole screen where the browser allows it: Android does, an iPhone only once the game is on its home screen
-  const widen = () => { const e = document.documentElement; if (!coarse || document.fullscreenElement || !e.requestFullscreen || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return; e.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => { /* then it stays as it is */ }); };
-  document.addEventListener('fullscreenchange', () => { if (coarse && !document.fullscreenElement) pause(); });
+  const outside = (() => { try { return window.top.shell ? window.top : window; } catch { return window; } })(), page0 = outside.document; // the page around the frame, see shell.js: that one grows, so the game stays on its side even where the rotation cannot be locked
+  const widen = () => { const e = page0.documentElement; if (!coarse || page0.fullscreenElement || !e.requestFullscreen || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return; e.requestFullscreen({ navigationUI: 'hide' }).then(() => outside.screen.orientation?.lock?.('landscape')).catch(() => { /* then it stays as it is */ }); };
+  page0.addEventListener('fullscreenchange', () => { if (coarse && !page0.fullscreenElement) pause(); });
 
   // ---- results
   const button = (id, text, f) => { const b = $(id); b.hidden = !text; b.textContent = text || ''; b.onclick = f || null; }, page = (title, sub, head, rows) => { $('rTitle').textContent = title; $('rSub').textContent = sub; ui.table(head, rows); button('rMore', tape?.best(5).length ? 'Watch the highlights' : '', replay); go('results'); document.querySelector('#rBody tr.me')?.scrollIntoView({ block: 'nearest' }); };
