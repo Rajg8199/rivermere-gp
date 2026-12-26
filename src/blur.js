@@ -12,6 +12,7 @@ export class LensBlur extends Pass {
         for(int i=0;i<90;i++){ float r=sqrt((float(i)+.5)/90.), w=a+float(i)*2.39996; vec2 p=u+vec2(cos(w)*uF.w,sin(w))*r*.034; float d=far(p), c=disc(d); if(d>d0) c=min(c,c0*1.02); float k=smoothstep(r-.1,r+.02,c); s+=min(textureLod(t,p,0.).rgb,vec3(30.))*k; n+=k; }
         vec3 own=texture2D(t,u).rgb; float w=clamp(n/8.,0.,1.); gl_FragColor=vec4(n>0.?mix(own,s/n,w):own,1.); }` }));
   }
+  get parts() { return [[this.q._mesh, false]]; }
   render(r, write, read) { const U = this.q.material.uniforms; U.t.value = read.texture; U.tDepth.value = this.main().depthTexture; U.uClip.value.set(this.cam.near, this.cam.far); U.uF.value.set(this.focus, this.sharp, this.amount, 1 / this.cam.aspect); U.uTurn.value = this.turn; r.setRenderTarget(this.renderToScreen ? null : write); this.q.render(r); }
   dispose() { this.q.material.dispose(); this.q.dispose(); }
 }

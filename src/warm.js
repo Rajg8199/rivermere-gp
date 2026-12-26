@@ -5,10 +5,15 @@ const drawn = o => o.isMesh || o.isPoints || o.isLine || o.isSprite, SLICE = 24,
 // lets the browser answer the player and draw the page before the work goes on. A hidden page draws nothing, so there is a clock as well
 export const breathe = () => new Promise(done => { const t = setTimeout(done, 90); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); done(); }, 0)); });
 // what makes two things with the same surface need programs of their own
-const kind = o => { const g = o.geometry?.attributes || {}; return [!!o.isInstancedMesh, !!o.instanceColor, !!g.uv1, g.color?.itemSize === 4].join(); };
+const kind = o => { const g = o.geometry?.attributes || {}; return [!!o.isInstancedMesh, !!o.instanceColor, !!g.normal, !!g.uv1, g.color?.itemSize === 4].join(); };
+// shadows are drawn by plainer programs, which depend on less
+const shade = (o, m) => [!!o.isInstancedMesh, !!o.instanceColor, !!o.geometry?.attributes.normal, !!m.map, !!m.alphaMap, m.alphaTest > 0, m.shadowSide ?? [1, 0, 2][m.side], o.customDepthMaterial?.uuid].join(); // from in front, a shadow shows the back of a thing
+
+// All shadows share one material, and three.js does not always notice that the next thing needs another program than the last one: which programs exist would depend on the order of drawing. Told that the material has changed, it looks properly
+const look = (r, o, cam, sun, g, m) => { m.needsUpdate = true; };
 
 export class Warm {
-  constructor(r) { this.r = r; this.asked = new WeakMap(); this.used = new WeakSet(); this.shown = new WeakSet(); }
+  constructor(r) { this.r = r; this.asked = new WeakMap(); this.used = new WeakSet(); this.shown = new WeakSet(); this.shades = new Set(); }
   // can the browser make programs beside the page and say when they are ready? Otherwise each one is waited for by itself, with a breath after it
   get beside() { return this.r.extensions.has('KHR_parallel_shader_compile'); }
   get lost() { return this.r.getContext().isContextLost(); }
@@ -22,8 +27,8 @@ export class Warm {
   }
   // asks for everything new in a scene, a little at a time
   async askAll(scene, cam, to, tell = () => {}) { const list = this.fresh(scene); let t = now(), n = 0; for (const o of list) { this.ask(o, scene, cam, to); n++; if (now() - t > SLICE) { tell(n / list.length); await breathe(); t = now(); } } }
-  // one thing for each program that the chip has not drawn with yet
-  unseen(scene) { const l = [], seen = new Set(); scene.traverse(o => { if (!drawn(o) || !o.material) return; for (const m of skins(o)) { const all = [...(this.r.properties.get(m).programs?.values() || [])], k = all.map(p => p.id).join('+') + ' ' + kind(o); if (seen.has(k)) continue; seen.add(k); if (all.some(p => !this.shown.has(p)) && l.at(-1) !== o) l.push(o); } }); return l; }
+  // one thing for each program that the chip has not drawn with yet, those for shadows included
+  unseen(scene) { const l = [], seen = new Set(), dark = new Set(this.shades); scene.traverse(o => { if (!drawn(o) || !o.material) return; for (const m of skins(o)) { const s = shade(o, m); if (o.castShadow && !dark.has(s)) { dark.add(s); if (l.at(-1) !== o) l.push(o); } const all = [...(this.r.properties.get(m).programs?.values() || [])], k = all.map(p => p.id).join('+') + ' ' + kind(o); if (seen.has(k)) continue; seen.add(k); if (all.some(p => !this.shown.has(p)) && l.at(-1) !== o) l.push(o); } }); return l; }
   // waits for all programs that have been asked for, and gives each its first use
   async wait(tell = () => {}, most = 240) {
     const t0 = now(), n = Math.max(1, this.left); let k; while ((k = this.left) && !this.lost && now() - t0 < most * 1000) { tell(1 - k / n); await breathe(); }
@@ -32,9 +37,9 @@ export class Warm {
   // shows them to the chip, a few in each picture instead of everything at once: their shapes and paintings are sent over, and whatever else is only done on first sight is done
   async reveal(list, scene, cam, to, tell = () => {}) {
     const r = this.r; let i = 0, step = 2; while (i < list.length && !this.lost) {
-      const t = now(), some = new Set(list.slice(i, i + step)), back = [], hid = []; scene.traverse(o => { if (!drawn(o)) return; back.push([o, o.layers.mask, o.frustumCulled]); if (some.has(o)) o.frustumCulled = false; else o.layers.mask = 0; }); for (const o of some) for (let p = o; p; p = p.parent) if (!p.visible) { hid.push(p); p.visible = true; }
-      const was = r.getRenderTarget(); r.setRenderTarget(to); try { r.render(scene, cam); } finally { r.setRenderTarget(was); for (const [o, mask, cull] of back) { o.layers.mask = mask; o.frustumCulled = cull; } for (const p of hid) p.visible = false; }
-      for (const o of some) for (const m of skins(o)) { const p = r.properties.get(m).currentProgram; if (p) this.shown.add(p); } i += step; const ms = now() - t; step = ms < SLICE ? Math.min(12, step + 2) : ms > 90 ? 1 : step; tell(Math.min(1, i / list.length)); await breathe();
+      const t = now(), some = new Set(list.slice(i, i + step)), back = [], hid = [], had = []; for (const o of some) if (o.castShadow) { had.push([o, Object.hasOwn(o, 'onBeforeShadow') && o.onBeforeShadow]); o.onBeforeShadow = look; } scene.traverse(o => { if (!drawn(o)) return; back.push([o, o.layers.mask, o.frustumCulled]); if (some.has(o)) o.frustumCulled = false; else o.layers.mask = 0; }); for (const o of some) for (let p = o; p; p = p.parent) if (!p.visible) { hid.push(p); p.visible = true; }
+      const was = r.getRenderTarget(); r.setRenderTarget(to); try { r.render(scene, cam); } finally { r.setRenderTarget(was); for (const [o, mask, cull] of back) { o.layers.mask = mask; o.frustumCulled = cull; } for (const p of hid) p.visible = false; for (const [o, f] of had) if (f) o.onBeforeShadow = f; else delete o.onBeforeShadow; }
+      for (const o of some) for (const m of skins(o)) { const p = r.properties.get(m).currentProgram; if (p) this.shown.add(p); if (o.castShadow) this.shades.add(shade(o, m)); } i += step; const ms = now() - t; step = ms < SLICE ? Math.min(12, step + 2) : ms > 90 ? 1 : step; tell(Math.min(1, i / list.length)); await breathe();
     }
   }
 }

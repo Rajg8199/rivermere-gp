@@ -18,6 +18,7 @@ import { Crew } from './crew.js';
 import { Mirrors } from './mirrors.js';
 import { LensBlur } from './blur.js';
 import { PaceCar } from './pacecar.js';
+import { podiumSample } from './cinema.js';
 import { TEAMS, GRIDS, clamp, lerp, smooth } from './spec.js';
 const SPARK = { plain: [6, 2.6, 0.7], white: [7, 7, 6.2], green: [1.3, 6.4, 1.5], blue: [1.1, 3, 8] }, calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // steady lights for anyone who asked for less motion
 const GRADE = { day: { con: 1.1, sat: 1.12, dark: [0.96, 1, 1.05], light: [1.02, 1, 0.97] }, sunset: { con: 1.14, sat: 1.14, dark: [0.9, 0.99, 1.12], light: [1.05, 1, 0.93] }, night: { con: 1.08, sat: 1.08, dark: [0.94, 0.99, 1.1], light: [1.01, 1, 0.98] } };
@@ -43,11 +44,16 @@ export class View {
   async open(time, sky, tell) { const w = this.warmth, A = this.atm; for (const o of A.parts) w.ask(o, null, A.flat, A.rt); await w.wait(tell); this.setLook(time, sky); }
   // garage (hall) or circuit: makes everything ready that is new in it, see warm.js. front: puts the loading screen in front; only called when there is something to wait for. tell: how far it is, from 0 to 1
   async warm(hall, front = () => {}, tell = () => {}) {
-    const w = this.warmth, to = this.comp.renderTarget2, S = hall ? [this.bay.scene, this.bay.tyreStage().s] : [this.scene]; for (const [o, last] of [this.finish, ...(hall ? [] : [this.grab, this.showery ? this.mist : this.haze])].flatMap(p => p.parts)) { const k = o.material.uuid + last; if (!this.stepped.has(k)) { this.stepped.add(k); w.ask(o, null, this.cam, last ? null : to); } }
+    if (!hall) this.stock(); const w = this.warmth, to = this.comp.renderTarget2, S = hall ? [this.bay.scene, this.bay.tyreStage().s] : [this.scene]; for (const p of [this.finish, ...(hall ? [] : [this.grab, this.showery ? this.mist : this.haze])]) this.askFor(p);
     for (const s of S) await w.askAll(s, this.cam, to, k => { front(); tell(0.2 * k); }); const news = S.map(s => [s, w.unseen(s)]); if (!w.left && !news.some(q => q[1].length)) return false; await front(); await w.wait(k => tell(0.2 + 0.6 * k)); for (const [s, l] of news) await w.reveal(l, s, this.cam, to, k => tell(0.8 + 0.2 * k)); return true;
   }
+  askFor(pass) { for (const [o, last] of pass.parts) { const k = o.material.uuid + last; if (!this.stepped.has(k)) { this.stepped.add(k); this.warmth.ask(o, null, this.cam, last ? null : this.comp.renderTarget2); } } }
+  // for a step that is only rarely wanted: asks for it now, and is true as soon as it can be used without waiting
+  able(pass) { this.askFor(pass); return pass.parts.every(([o]) => this.r.properties.get(o.material).currentProgram?.isReady()); }
+  // what only appears later in a race is made ready with everything else: the pit crew, and one of each thing on the podium. Broken parts and the spare wing throw the same shadow as the helmet there
+  stock() { if (this.later) return; this.later = podiumSample(); this.later.visible = false; this.scene.add(this.later); this.crew.prepare(); }
   // while the player is in the menu: asks for the programs of the circuit, two at a time, so that a race can begin without waiting
-  early() { const w = this.warmth; if (w.beside && w.left < 2) for (const o of w.fresh(this.scene, 2)) w.ask(o, this.scene, this.cam, this.comp.renderTarget2); }
+  early() { const w = this.warmth; if (w.beside && !this.later) return this.stock(); if (w.beside && w.left < 2) for (const o of w.fresh(this.scene, 2)) w.ask(o, this.scene, this.cam, this.comp.renderTarget2); }
   // how long this computer takes for one picture, in seconds: the quickest of several, each waited for until it is really finished. Graphics chips doze when they have little to do, so it goes on for a moment
   async measure(draw) { const gl = this.r.getContext(), px = new Uint8Array(4), end = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); draw(); end(); let best = 9; const t0 = performance.now(); for (let i = 0; i < 24 && (i < 2 || performance.now() - t0 < 320); i++) { const t = performance.now(); draw(); end(); const s = (performance.now() - t) / 1000; best = Math.min(best, s); if (s > 0.25) break; if (i % 6 === 5) await breathe(); } return best; }
   // picks what this computer can draw in time (goal, in seconds): the size of the picture first, then, if even the smallest is too slow, less detail. fixed: the player has chosen the detail
