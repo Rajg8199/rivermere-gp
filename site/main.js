@@ -7,6 +7,9 @@ const visible = (el, tell, part = 0.2) => new IntersectionObserver(l => tell(l.a
 // a picture that is missing leaves dark ground instead of a broken frame
 for (const i of all('img')) i.addEventListener('error', () => { i.style.visibility = 'hidden'; }, { once: true });
 
+// a friend's lap that is opened while this page is there already
+addEventListener('hashchange', () => { if (/[#&]c=/.test(location.hash)) location.replace('play/' + location.search + location.hash); });
+
 // ---- the visitor's own system comes first
 const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.userAgentData?.platform || navigator.platform || '', a = navigator.userAgent; return /android|iphone|ipad|ipod/i.test(a) || (/mac/i.test(p) && navigator.maxTouchPoints > 1) ? 'phone' : /win/i.test(p) ? 'windows' : /mac/i.test(p) ? 'mac' : 'browser'; })();
 {
@@ -40,10 +43,11 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
 {
   const N = 48, car = $('.car'), spin = $('.spin'), first = $('img', spin), cv = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }), g = cv.getContext('2d', { alpha: false }), pics = Array(N).fill(null), parts = all('.parts li'), turn = $('.turn');
   // from where each part can be seen, in degrees round the car, as [middle, how far to either side]: 0 is the nose, 180 the rear wing
-  const SEEN = [[[0, 100]], [[0, 115]], [[0, 135]], [[0, 130]], [[0, 65]], [[90, 65], [270, 65]], [[180, 140]], [[180, 125]], [[180, 40]], [[180, 32]], [[0, 180]], [[0, 180]]], FROM = 0;
+  const SEEN = [[[0, 100]], [[0, 115]], [[0, 135]], [[0, 130]], [[0, 65]], [[90, 65], [270, 65]], [[180, 140]], [[180, 125]], [[180, 40]], [[180, 32]], [[0, 180]], [[0, 180]]], FROM = 0, WAY = 1;
+  // the pictures begin with the nose turned a little to one side, and the car turns the other way round than the angles are counted
   let base = 0, hand = 0, speed = 0, shown = -1, at = 0, on = false, grip = null;
   const near = f => { for (let d = 0; d < N / 2; d++) for (const k of [f + d, f - d]) { const i = ((k % N) + N) % N; if (pics[i]) return i; } return -1; };
-  const draw = () => { const f = ((Math.round(at) % N) + N) % N, i = near(f); if (i < 0) return; if (i !== shown) { shown = i; g.drawImage(pics[i], 0, 0, 1600, 900); } const a = (f / N * 360 + FROM) % 360; parts.forEach((p, k) => p.classList.toggle('on', SEEN[k].some(([m, w]) => Math.abs((a - m + 540) % 360 - 180) <= w))); };
+  const draw = () => { const f = ((Math.round(at) % N) + N) % N, i = near(f); if (i < 0) return; if (i !== shown) { shown = i; g.drawImage(pics[i], 0, 0, 1600, 900); } const a = ((FROM + WAY * f / N * 360) % 360 + 360) % 360; parts.forEach((p, k) => p.classList.toggle('on', SEEN[k].some(([m, w]) => Math.abs((a - m + 540) % 360 - 180) <= w))); };
   const loop = () => { if (!on) return; hand += speed; speed *= 0.94; if (Math.abs(speed) < 0.002) speed = 0; at += (base + hand - at) * 0.16; if (Math.abs(base + hand - at) < 0.02) at = base + hand; draw(); requestAnimationFrame(loop); };
   const scrolled = () => { const r = car.getBoundingClientRect(), way = r.height - innerHeight; base = way > 40 ? clamp(-r.top / way, 0, 1) * N * 0.92 : 0; };
   const load = i => new Promise(done => { const p = new Image(); p.onload = () => p.decode().catch(() => {}).then(() => { pics[i] = p; if (on) draw(); done(true); }); p.onerror = () => done(false); p.src = `media/spin/${String(i).padStart(2, '0')}.webp`; });
@@ -71,7 +75,7 @@ for (const d of all('.places details')) {
 {
   const box = $('.sky'), pics = Object.fromEntries(all('img', box).map(i => [i.dataset.sky, i])), radios = all('.skies input'); let now = radios.find(r => r.checked)?.value || 'day';
   before(box, 1, () => { for (const i of Object.values(pics)) i.loading = 'eager'; }); for (const [k, i] of Object.entries(pics)) i.addEventListener('error', () => { radios.find(r => r.value === k)?.closest('label').remove(); });
-  for (const r of radios) r.addEventListener('change', () => { const a = pics[now], b = pics[r.value]; now = r.value; if (still.matches || !b.animate) return; const w = box.clientWidth, h = box.clientHeight, s = h * 0.2493, cut = x => `polygon(-1px 0, ${x + s}px 0, ${x}px 100%, -1px 100%)`; for (const i of Object.values(pics)) i.style.cssText = ''; a.style.cssText = 'opacity:1;z-index:1'; b.style.cssText = 'opacity:1;z-index:2'; b.animate([{ clipPath: cut(-s) }, { clipPath: cut(w) }], { duration: 720, easing: 'cubic-bezier(.5,0,.15,1)' }).finished.then(() => { if (now === r.value) { a.style.cssText = ''; b.style.cssText = ''; } }, () => {}); });
+  for (const r of radios) r.addEventListener('change', () => { const a = pics[now], b = pics[r.value]; now = box.parentElement.dataset.now = r.value; if (still.matches || !b.animate) return; const w = box.clientWidth, h = box.clientHeight, s = h * 0.2493, cut = x => `polygon(-1px 0, ${x + s}px 0, ${x}px 100%, -1px 100%)`; for (const i of Object.values(pics)) i.style.cssText = ''; a.style.cssText = 'opacity:1;z-index:1'; b.style.cssText = 'opacity:1;z-index:2'; b.animate([{ clipPath: cut(-s) }, { clipPath: cut(w) }], { duration: 720, easing: 'cubic-bezier(.5,0,.15,1)' }).finished.then(() => { if (now === r.value) { a.style.cssText = ''; b.style.cssText = ''; } }, () => {}); });
 }
 
 // ---- the engines: one at a time. The number fills while it plays

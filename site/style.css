@@ -45,7 +45,7 @@ br { display: inline; }
 .bar nav::before, .parts::before, .hold::before { inset: 0 -60vw -1px 0; transform-origin: 0 100%; }
 
 /* what can be pressed */
-.btn { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 3.375rem; padding: 0 1.9rem; font-style: italic; font-weight: 800; font-stretch: 108%; font-size: 1.1875rem; line-height: 1; white-space: nowrap; text-decoration: none; }
+.btn { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm); min-height: 3.5rem; padding: 0 2rem; font-style: italic; font-weight: 800; font-stretch: 108%; font-size: 1.1875rem; line-height: 1; white-space: nowrap; text-decoration: none; }
 .btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--raise-2); transform: skewX(var(--cut)); transition: background-color .16s var(--out); }
 .btn:hover::before { background: var(--line); }
 .btn:active { transform: translateY(1px); }
@@ -83,9 +83,9 @@ html:not(.js) .lap { display: none; }
 .third { position: relative; width: 100%; }
 .titles h1 span { display: block; padding: .16em .5em .1em var(--edge); font-size: var(--text-title); white-space: nowrap; }
 .titles h1 span + span { padding-top: 0; }
-.titles .third > p { padding: var(--space-sm) 2.4rem var(--space-md) var(--edge); font-size: clamp(1.0625rem, 1.5vw, 1.3125rem); font-weight: 550; line-height: 1.4; }
+.titles .third > p { padding: var(--space-sm) var(--space-xl) var(--space-md) var(--edge); font-size: clamp(1.0625rem, 1.5vw, 1.3125rem); font-weight: 550; line-height: 1.4; }
 .acts { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); }
-.titles .acts { padding: var(--space-xs) 2.4rem var(--space-lg) calc(var(--edge) + .45rem); }
+.titles .acts { padding: var(--space-xs) var(--space-xl) var(--space-lg) calc(var(--edge) + .45rem); }
 /* the start lights: they come on while the film loads, and go out when it is ready */
 .lights { display: flex; gap: var(--space-sm); padding: 1.1rem 2.2rem .5rem var(--edge); transition: transform .5s cubic-bezier(.5, 0, .8, .3) .25s; }
 .lights i { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--raise-2); }
@@ -108,7 +108,7 @@ html:not(.js) .lap { display: none; }
 .head p { padding-bottom: .3em; }
 .screen { position: relative; aspect-ratio: 16 / 9; max-height: 100svh; margin-inline: auto; background: var(--ground); }
 .screen video { width: 100%; height: 100%; object-fit: contain; background: var(--raise); }
-.screen .btn { position: absolute; left: calc(var(--edge) + .6rem); bottom: clamp(1.5rem, 7%, 4rem); min-height: 4.25rem; padding: 0 2.4rem 0 1.9rem; font-size: clamp(1.1875rem, 1.8vw, 1.5rem); }
+.screen .btn { position: absolute; left: calc(var(--edge) + .6rem); bottom: clamp(1.5rem, 7%, 4rem); min-height: 4.25rem; padding: 0 2.5rem 0 2rem; font-size: clamp(1.1875rem, 1.8vw, 1.5rem); }
 
 /* 3. the car, turned by the page or by hand */
 .car { position: relative; margin-top: var(--space-section); }
@@ -152,10 +152,13 @@ html:not(.js) .lap { display: none; }
 .skies { position: relative; display: flex; align-items: flex-end; min-height: max(38rem, 100svh); padding-bottom: var(--space-foot); isolation: isolate; }
 .sky { z-index: -1; background: var(--raise); overflow: clip; }
 .sky img { opacity: 0; }
-.skies:has([value=day]:checked) [data-sky=day], .skies:has([value=sunset]:checked) [data-sky=sunset], .skies:has([value=night]:checked) [data-sky=night], .skies:has([value=rain]:checked) [data-sky=rain], .skies:has([value=snow]:checked) [data-sky=snow] { opacity: 1; }
+[data-now=day] [data-sky=day], [data-now=sunset] [data-sky=sunset], [data-now=night] [data-sky=night], [data-now=rain] [data-sky=rain], [data-now=snow] [data-sky=snow] { opacity: 1; }
+/* without scripts the choice itself switches them */
+html:not(.js) .skies:has(:checked) .sky img { opacity: 0; }
+html:not(.js) .skies:has([value=day]:checked) .sky [data-sky=day], html:not(.js) .skies:has([value=sunset]:checked) .sky [data-sky=sunset], html:not(.js) .skies:has([value=night]:checked) .sky [data-sky=night], html:not(.js) .skies:has([value=rain]:checked) .sky [data-sky=rain], html:not(.js) .skies:has([value=snow]:checked) .sky [data-sky=snow] { opacity: 1; }
 .skies h2 { padding: var(--space-lg) var(--space-columns) var(--space-xs) var(--edge); }
-.skies .third > p { max-width: none; padding: var(--space-2xs) 2.4rem var(--space-md) var(--edge); color: var(--mute); }
-.skies fieldset { display: flex; gap: var(--space-xs); padding: var(--space-2xs) 2.4rem var(--space-lg) calc(var(--edge) + .45rem); }
+.skies .third > p { max-width: none; padding: var(--space-2xs) var(--space-xl) var(--space-md) var(--edge); color: var(--mute); }
+.skies fieldset { display: flex; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xl) var(--space-lg) calc(var(--edge) + .45rem); }
 .skies label { position: relative; display: grid; place-items: center; min-height: 3rem; padding: 0 clamp(.9rem, 1.7vw, 1.6rem); cursor: pointer; font-style: italic; font-weight: 750; font-stretch: 106%; }
 .skies input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .skies label span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--raise-2); transform: skewX(var(--cut)); transition: background-color .16s var(--out); }
@@ -181,6 +184,7 @@ html:not(.js) .lap { display: none; }
 .voice p { max-width: 28ch; margin-top: var(--space-md); color: var(--mute); text-wrap: pretty; }
 .voice audio { width: 100%; margin-top: var(--space-md); }
 .js .voice audio { display: none; }
+html:not(.js) .voice .btn { display: none; }
 
 /* 7. a season */
 .season { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: var(--space-columns); align-items: stretch; margin-top: var(--space-section); }
@@ -203,7 +207,7 @@ html:not(.js) .lap { display: none; }
 .clock span { display: block; max-width: 34ch; margin-top: var(--space-sm); }
 /* the timing tower from the game, with the reader in it */
 .tower { max-width: 23rem; margin-top: var(--space-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.tower li { display: grid; grid-template-columns: 2.75rem 2.25rem minmax(0, 1fr) auto; align-items: center; min-height: 2.375rem; padding-right: var(--space-md); background: var(--raise); }
+.tower li { display: grid; grid-template-columns: 2.75rem 2.25rem minmax(0, 1fr) auto; align-items: center; min-height: 2.5rem; padding-right: var(--space-md); background: var(--raise); }
 .tower li + li { margin-top: 2px; }
 .tower .gap { margin-top: var(--space-sm); }
 .tower b { align-self: stretch; display: grid; place-items: center; font-weight: 750; }
@@ -212,12 +216,12 @@ html:not(.js) .lap { display: none; }
 .tower .me b { background: var(--text); color: var(--ground); }
 .ways li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-lg); padding-block: var(--space-lg); border-top: 1px solid var(--line); }
 .ways li:last-child { border-bottom: 1px solid var(--line); }
-.ways h3 { font-size: var(--text-item); white-space: nowrap; }
+.ways h3 { font-size: var(--text-item); letter-spacing: 0; white-space: nowrap; }
 .ways p { color: var(--mute); text-wrap: pretty; }
 .soon { font-weight: 650; text-align: right; }
 [data-apps=soon] .ready, [data-apps=ready] .soon { display: none; }
 .first { grid-column: 1 / -1; display: grid; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); gap: var(--space-xs) var(--space-columns); }
-.first h3 { grid-column: 1; font-size: var(--text-item); }
+.first h3 { grid-column: 1; font-size: var(--text-item); letter-spacing: 0; }
 .first > p { grid-column: 1; }
 .first > div { grid-row: 1 / 3; grid-column: 2; }
 .first > div + div { grid-column: 3; }
