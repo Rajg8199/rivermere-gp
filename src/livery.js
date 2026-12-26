@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { rng, TEAMS } from './spec.js';
 import { canvas } from './tex.js';
 import { STRIP, ART, SHEET, NOSE, TAIL } from './bodywork.js';
+import { profile } from './shape.js';
 // The paint of each car, drawn on one sheet. Every painted part has two strips on it, one for each side; across is tail to nose, up is from the belly to the spine.
 export const SPON = { solenne: ['Tidewell', 'Harrow & Pike', 'Lakeside 98'], halden: ['Rivermere', 'Tidewell', 'Harrow & Pike'], norrvik: ['Lakeside 98', 'Tidewell', 'Rivermere'], corvane: ['Harrow & Pike', 'Rivermere', 'Tidewell'],
   aldane: ['Fernley', 'Tidewell', 'Skerry Air'], tavora: ['Bramlow', 'Harrow & Pike', 'Rivermere'], ostrel: ['Skerry Air', 'Lakeside 98', 'Bramlow'], bellmar: ['Tidewell', 'Fernley', 'Harrow & Pike'], kestane: ['Bramlow', 'Lakeside 98', 'Fernley'], quillan: ['Tidewell', 'Skerry Air', 'Harrow & Pike'] };
@@ -53,6 +54,52 @@ const SAY = {
   aldane: ['pod', -0.02, 0.36, 40, WHITE, 0.1, -0.95, 0.62, WHITE, WHITE, WHITE], tavora: ['pod', 0.36, 0.24, 30, CARBON, 0.02, -0.62, 0.62, WHITE, CARBON, CARBON], ostrel: ['pod', 0.1, 0.36, 40, WHITE, 0.04, -0.62, 0.8, WHITE, WHITE, WHITE], bellmar: ['pod', 0.34, 0.27, 28, CARBON, 0.02, -0.62, 0.62, CARBON, WHITE, WHITE], kestane: ['pod', 0.33, 0.3, 34, WHITE, 0.02, -1.45, 0.62, WHITE, WHITE, WHITE], quillan: ['pod', 0.3, 0.38, 34, WHITE, 0.02, -0.72, 0.62, WHITE, WHITE, WHITE],
 };
 
+// ---- decals from the shop, laid over any paint. put(part, shapes, colour) sticks shapes on both sides of the car; a shape is a list of [metres, share of the way up, 1 for a sharp corner]
+// how many metres the whole height of each strip stands for, and which way is up on it: the side pod is painted from its top edge downwards
+const TALL = { hull: profile([[2.8, 0.2], [2.6, 0.42], [2.4, 0.56], [2.2, 0.62], [2, 0.66], [1.6, 0.76], [1, 0.95]]), cowl: profile([[-0.2, 0.7], [-0.6, 0.94], [-1, 0.85], [-1.4, 0.58], [-1.8, 0.38], [-2.1, 0.26]]), pod: profile([[0.6, 1.22], [0.3, 1.77], [0, 1.94], [-0.4, 1.83], [-0.8, 1.58], [-1.2, 1.09], [-1.6, 0.7]]) }, UP = { hull: 1, cowl: 1, pod: -1 };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); }, apart = (a, b) => { const A = rgb(a), B = rgb(b); return Math.hypot(...A.map((v, i) => (v - B[i]) / 255)); }, bright = h => { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+// a round outline of the given size in metres round a point, r(i, angle) says how far out each of its n points lies
+const round = (part, x, v, n, r, sharp = 0) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, d = r(i, a); return [x + Math.cos(a) * d, v + UP[part] * Math.sin(a) * d / TALL[part](x), ...(sharp ? [1] : [])]; });
+const star = (part, x, v, size, turn) => Array.from({ length: 10 }, (_, i) => { const a = turn + i / 10 * Math.PI * 2, d = i % 2 ? size * 0.42 : size; return [x + Math.sin(a) * d, v + UP[part] * Math.cos(a) * d / TALL[part](x), 1]; });
+// a flame: tongues that end at the points of tips, joined by round hollows; from: where it starts
+const fire = (from, top, bottom, tips, hollows) => { const p = [[from, top, 1]]; tips.forEach(([x, v], i) => { const [hx, hv] = hollows[i - 1] || [from, top], [nx, nv] = hollows[i] || [from, bottom], bow = (nv - hv) * 0.16; p.push([hx + (x - hx) * 0.52, hv + (v - hv) * 0.3 - bow], [x, v, 1], [nx + (x - nx) * 0.52, nv + (v - nv) * 0.3 - bow * 0.4]); if (hollows[i]) p.push(hollows[i]); }); p.push([from, bottom, 1]); return p; };
+const DECALS = {
+  // two stripes along the top, with a gap for the number and the badge on the nose
+  stripes({ put, badge }) {
+    const near = profile([[2.86, 0.915], [2.8, 0.935], [2.7, 0.943], [2.5, 0.951], [2.3, 0.953], [0.77, 0.953]]), far = profile([[2.86, 0.76], [2.8, 0.785], [2.7, 0.81], [2.5, 0.84], [2.3, 0.848], [2, 0.846], [1.4, 0.842], [0.9, 0.834], [0.77, 0.848]]), spine = profile([[-0.12, 0.952], [-0.4, 0.963], [-0.6, 0.96], [-0.9, 0.948], [-1.2, 0.935], [-1.5, 0.922], [-1.8, 0.918], [-2.06, 0.924]]), edge = profile([[-0.12, 0.832], [-0.2, 0.848], [-0.4, 0.884], [-0.6, 0.874], [-0.9, 0.838], [-1.2, 0.772], [-1.5, 0.68], [-1.8, 0.62], [-2.06, 0.6]]);
+    const run = (part, a, b, f, g) => { const n = Math.max(3, Math.round(Math.abs(a - b) / 0.12)), x = Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n), end = i => i === 0 || i === n ? [1] : []; return [...x.map((q, i) => [q, f(q), ...end(i)]), ...x.map((q, i) => [q, g(q), ...end(i)]).reverse()]; };
+    put('hull', [run('hull', 2.86, 2.765, near, far), run('hull', 2.47, badge + 0.1, near, far), run('hull', badge - 0.1, 0.785, near, far)]); put('cowl', [run('cowl', -0.12, -2.06, spine, edge)]);
+  },
+  // stars over the back of the car, larger towards the tail
+  stars({ put }) {
+    const some = (part, x0, x1, v0, v1, n, seed, lo, hi) => { const q = rng(seed), l = []; for (let k = 0; k < 900 && l.length < n; k++) { const t = q(), x = x0 + (x1 - x0) * t, v = v0 + (v1 - v0) * q(), r = (lo + (hi - lo) * t) * (0.62 + 0.6 * q()), room = l.every(o => Math.hypot(o[0] - x, (o[1] - v) * TALL[part](x)) > (o[2] + r) * 1.02); if (room) l.push([x, v, r, (q() - 0.5) * 0.9]); } return l.map(([x, v, r, a]) => star(part, x, v, r, a)); };
+    put('cowl', some('cowl', -0.62, -2.02, 0.5, 0.93, 26, 5, 0.034, 0.085)); put('pod', some('pod', 0.12, -1.42, 0.13, 0.44, 30, 9, 0.03, 0.1));
+  },
+  // the finishing flag along the side pods. Towards the front it breaks up
+  check({ put }) {
+    const size = 0.088, l = [], lean = 0.42; for (let i = -1; i < 17; i++) { const x = -0.02 - i * size, h = size / TALL.pod(Math.min(0, x)); for (let j = 0; j < 7; j++) { if ((i + j) % 2) continue; const k = i < 4 ? 0.5 + 0.1 * (i + 1) : 1, d = size * (1 - k) / 2, y = 0.142 + j * h, X = q => x - lean * (q - 0.142) * TALL.pod(Math.min(0, x)) * 0.55; if (y + h > 0.492) continue; const a = y + h * (1 - k) / 2, b = y + h * (1 + k) / 2; l.push([[X(a) - d, a, 1], [X(a) - size + d, a, 1], [X(b) - size + d, b, 1], [X(b) - d, b, 1]]); } } put('pod', l);
+  },
+  // as if somebody had thrown a bucket of paint at the side: one large splash with drops flying off it backwards
+  splash({ put }) {
+    const blot = (part, x, v, size, n, seed) => { const q = rng(seed), far = [], main = round(part, x, v, n, (i, a) => { const back = 0.5 - 0.5 * Math.cos(a), out = i % 2 ? 0.52 + 0.16 * q() : 0.86 + (0.35 + 0.95 * back) * q(); if (!(i % 2) && q() < 0.75) far.push([a, out]); return size * out; }), drops = far.flatMap(([a, out]) => { const n = 1 + (q() * 2.6 | 0); return Array.from({ length: n }, (_, k) => { const d = size * (out + 0.16 + k * 0.17 + q() * 0.12), r = size * (0.085 - k * 0.018) * (0.7 + 0.7 * q()), X = x + Math.cos(a) * d, V = v + UP[part] * Math.sin(a) * d / TALL[part](x); return Array.from({ length: 9 }, (_, i) => { const b = i / 9 * Math.PI * 2, l = r * (1 + 0.75 * Math.max(0, Math.cos(b - a)) ** 3); return [X + Math.cos(b) * l, V + UP[part] * Math.sin(b) * l / TALL[part](x)]; }); }); }); return [main, ...drops]; };
+    put('pod', [...blot('pod', -0.2, 0.3, 0.26, 24, 12), ...blot('pod', -0.98, 0.29, 0.13, 16, 31)]); put('cowl', [...blot('cowl', -1.06, 0.7, 0.15, 20, 8), ...blot('cowl', -1.68, 0.66, 0.08, 14, 5)]);
+  },
+  // a wide open mouth full of teeth on each side of the nose, and an eye above it
+  teeth({ put, c }) {
+    const up = profile([[2.74, 0.5], [2.6, 0.545], [2.45, 0.562], [2.25, 0.555], [2.05, 0.56], [1.88, 0.592], [1.78, 0.622]]), low = profile([[2.74, 0.47], [2.6, 0.43], [2.45, 0.385], [2.25, 0.35], [2.05, 0.375], [1.88, 0.5], [1.78, 0.622]]), xs = Array.from({ length: 17 }, (_, i) => 2.74 - 0.96 * i / 16), mouth = o => [...xs.map((x, i) => [x + (i === 0 ? o : i === 16 ? -o * 2 : 0), up(x) + o / TALL.hull(x), ...(i % 16 ? [] : [1])]), ...xs.slice(1, -1).reverse().map(x => [x, low(x) - o / TALL.hull(x)])];
+    put('hull', [mouth(0.02)], c); put('hull', [mouth(0)], '#4a0a10', 0); const row = [], step = 0.082; for (let i = 0; i < 10; i++) { const a = 2.7 - i * step, b = a - step * 0.96, m = (a + b) / 2 - 0.012, gap = x => up(x) - low(x); row.push([[a, up(a), 1], [m, up(m) - gap(m) * 0.45, 1], [b, up(b), 1]]); const a2 = a - step * 0.5, b2 = b - step * 0.5, m2 = m - step * 0.5; if (b2 > 1.84) row.push([[a2, low(a2), 1], [m2, low(m2) + gap(m2) * 0.36, 1], [b2, low(b2), 1]]); } put('hull', row.filter(t => t[2][0] > 1.8), c, 0);
+    put('hull', [[[2.41, 0.612, 1], [2.33, 0.6], [2.22, 0.606], [2.14, 0.668, 1], [2.26, 0.672], [2.36, 0.65]]], c); put('hull', [round('hull', 2.262, 0.634, 10, () => 0.0165)], bright(c) > 0.4 ? '#0b0c0e' : '#f1f1ed', 0);
+  },
+  // hot-rod flames that start at the mouth of the side pod and in front of the engine cover, and lick back to the tail. Their heart burns in another shade
+  flames({ put, c, M }) {
+    const warm = rgb(c)[0] > rgb(c)[2] + 60, heart = bright(c) > 0.7 ? blend(c, apart(c, M) > 0.3 ? M : '#ff7a0a', 0.45) : warm ? blend(c, '#ffe066', 0.6) : blend(c, '#ffffff', 0.4);
+    const pod = [0.76, 0.02, 0.52, [[-0.36, 0.062], [-0.98, 0.135], [-0.3, 0.198], [-1.36, 0.262], [-0.5, 0.33], [-1.16, 0.392], [-0.56, 0.455]], [[0.4, 0.096], [0.12, 0.166], [0.42, 0.228], [0.1, 0.297], [0.4, 0.36], [0.16, 0.424]]], cowl = [0.12, 0.9, 0.36, [[-1.06, 0.85], [-2.1, 0.76], [-1.12, 0.675], [-2.04, 0.585], [-1.2, 0.5], [-1.8, 0.43]], [[-0.36, 0.805], [-0.62, 0.72], [-0.4, 0.63], [-0.66, 0.545], [-0.42, 0.462]]];
+    // the heart: the same tongues, thinner and shorter, each from a little in front of its two hollows
+    const inner = ([from, top, bottom, tips, hollows]) => tips.map(([x, v], i) => { const a = hollows[i - 1] || [from, top], b = hollows[i] || [from, bottom], h = Math.min(a[0], b[0], from - 0.3), u = Math.abs(b[1] - a[1]) * 0.24, m = (a[1] + b[1]) / 2 * 0.5 + v * 0.5, end = h + (x - h) * 0.62, way = (end - h) / 2; return [[h + 0.2, m, 1], [h + 0.06, m + u * 0.8], [h + way, v * 0.6 + m * 0.4 + u * 0.55], [end, v, 1], [h + way, v * 0.6 + m * 0.4 - u * 0.75], [h + 0.06, m - u * 0.8]]; });
+    for (const [part, f] of [['pod', pod], ['cowl', cowl]]) { put(part, [fire(...f)], c); put(part, inner(f), heart, 0); }
+  },
+};
+
 export function drawLivery(tm, font, scale = 1, test = false) {
   const [W, H] = SHEET, id = tm.paint || tm.id; return canvas(W * scale, H * scale, g => { // a team of the player's own borrows one of the paint schemes
     g.scale(scale, scale); const X = x => (x - TAIL) / (NOSE - TAIL) * W, { main: M, trim: Tr } = tm, light = Tr === '#ffffff', arrow = id === 'solenne' || id === 'norrvik', deep = tm.deep || DEEP[id], [s1, s2, s3] = SPON[id], n = String(tm.num || NUM[id]);
@@ -62,7 +109,7 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     const trace = q => { const L = q.length; g.beginPath(); q.forEach(([x, y], i) => { if (!i) { g.moveTo(x, y); return; } const a = q[i - 1], z = q[(i - 2 + L) % L], b = q[(i + 1) % L], t0 = a[2] ? [0, 0] : [(x - z[0]) / 6, (y - z[1]) / 6], t1 = q[i][2] ? [0, 0] : [(b[0] - a[0]) / 6, (b[1] - a[1]) / 6]; g.bezierCurveTo(a[0] + t0[0], a[1] + t0[1], x - t1[0], y - t1[1], x, y); }); g.closePath(); g.fill(); };
     const area = (part, c, p) => both(s => inside(part, s, () => { g.fillStyle = c; trace(p.map(([x, v, e]) => [X(x), Y(part, s, v), e])); })), band = (part, c, top, bottom) => area(part, c, [...top.map((p, i) => i === 0 || i === top.length - 1 ? [...p, 1] : p), ...[...bottom].reverse().map((p, i) => i === 0 || i === bottom.length - 1 ? [...p, 1] : p)]);
     const line = (part, p, c = 'rgba(0,0,0,.5)', w = 2) => both(s => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); p.forEach(([x, v], i) => i ? g.lineTo(X(x), Y(part, s, v)) : g.moveTo(X(x), Y(part, s, v))); g.stroke(); });
-    const text = (part, x, v, t, px, c, { w = 800, tall = 1, turn = 0, style = 'italic', wide = 'semi-expanded' } = {}) => both(s => inside(part, s, () => { g.translate(X(x), Y(part, s, v)); g.scale(s === 'L' ? -1 : 1, part === 'pod' ? -tall : tall); g.rotate(turn); g.fillStyle = c; face(px, w, wide, style); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); }));
+    const text = (part, x, v, t, px, c, { w = 800, tall = 1, turn = 0, style = 'italic', wide = 'semi-expanded' } = {}) => both(s => inside(part, s, () => { g.translate(X(x), Y(part, s, v)); g.scale(s === 'L' ? -1 : 1, part === 'pod' ? -tall : tall); g.rotate(turn); face(px, w, wide, style); g.textAlign = 'center'; g.textBaseline = 'middle'; const d = DECALS[tm.look?.decal] && (tm.look.decalC || WHITE); /* a name that lies on a decal about as bright as itself gets a dark or a pale line round it */ if (d && Math.abs(bright(d) - bright(c)) < 0.36) { g.strokeStyle = bright(c) > 0.42 ? CARBON : WHITE; g.lineWidth = px * 0.2; g.lineJoin = 'round'; g.strokeText(t, 0, 0); } g.fillStyle = c; g.fillText(t, 0, 0); }));
     // lettering across the top of the nose, read from the front; each side of the car carries its half of it
     const crown = (part, x, t, px, c) => both(s => inside(part, s, () => { g.transform(0, s === 'L' ? 1 : -1, 1, 0, X(x), Y(part, s, 1)); g.fillStyle = c; face(px, 850, 'expanded', ''); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0); }));
     g.fillStyle = CARBON; g.fillRect(0, 0, W, H);
@@ -91,6 +138,9 @@ export function drawLivery(tm, font, scale = 1, test = false) {
     }
     // the cockpit is open: everything inside the rim is dark
     area('hull', '#0c0d0f', [[0.765, 0.835, 1], [0.7, 0.81], [0.5, 0.79], [0.25, 0.782], [0.0, 0.787], [-0.09, 0.82, 1], [-0.09, 1.05, 1], [0.765, 1.05, 1]]);
+
+    // ---- a decal from the shop. It gets a thin line round it, stronger where its colour is close to the paint
+    const L = tm.look; if (DECALS[L?.decal]) { const c = L.decalC || WHITE, line = bright(c) > 0.42 ? '10,11,13' : '241,241,238', close = Math.min(apart(c, M), apart(c, CARBON) * 1.2) < 0.42, put = (part, shapes, col = c, edge = close ? 6.5 : 4) => both(s => inside(part, s, () => { const go = q => trace(q.map(([x, v, e]) => [X(x), Y(part, s, v), e])); if (edge) { g.strokeStyle = g.fillStyle = `rgba(${line},${close ? 0.95 : 0.6})`; g.lineWidth = edge; g.lineJoin = 'round'; for (const q of shapes) { go(q); g.stroke(); } } g.fillStyle = col; for (const q of shapes) go(q); })); DECALS[L.decal]({ put, c, M, badge: OWN[id] ? 1.62 : 1.78 }); }
 
     // ---- names and numbers
     const on = light ? WHITE : CARBON, S = SAY[id]; if (S) { const [, x, v, px, c, turn, x3, v3, c3, cn, cr] = tm.paint ? S.map((q, i) => [4, 8, 9, 10].includes(i) ? on : q) : S; text('pod', x, v, s1, px, c, { wide: 'expanded', turn }); text('cowl', x3, v3, s3, 34, c3, { turn: 0.1 }); text('hull', 1.02, 0.41, s2, 31, WHITE); crown('hull', 2.62, n, 78, cn); crown('hull', 1.62, 'R', 44, cr); }
