@@ -68,13 +68,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         window.delegate = self
         window.center()
         window.setFrameAutosaveName("Race")
-        window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(page)
-        NSApp.activate(ignoringOtherApps: true)
         #if TESTING
+        // a test can stay behind everybody else's windows, as large as the screen, so that it is in nobody's way
+        if ProcessInfo.processInfo.environment["RIVERMERE_BACK"] != nil { window.setFrame(NSScreen.main!.visibleFrame, display: true); window.orderBack(nil) } else { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         page.load(URLRequest(url: URL(string: home.absoluteString + (ProcessInfo.processInfo.environment["RIVERMERE_QUERY"] ?? ""))!))
         rehearse()
         #else
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         page.load(URLRequest(url: home))
         if settings.bool(forKey: "fullScreen") { window.toggleFullScreen(nil) }
         #endif
@@ -216,8 +218,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
         // a test runs behind other windows, where macOS would slow the page down: keep it at full speed
         page.setValue(false, forKey: "windowOcclusionDetectionEnabled")
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Testing")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            self.page.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
+        func begin() {
+            // the page has to be there first: the very first start of a fresh copy takes longer
+            if page.isLoading { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { begin() } }
+            page.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
                 switch result {
                 case .success(let value): print("RESULT", value)
                 case .failure(let error): print("FAILED", (error as NSError).userInfo)
@@ -230,6 +234,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
                 }
             }
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { begin() }
     }
     #endif
 }

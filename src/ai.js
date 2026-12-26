@@ -123,7 +123,7 @@ export function stepRail(c, dt, race) {
   if (c.boosting) c.battery = Math.max(0, c.battery - dt / 11 / (car.store ?? 1));
   const lat = v * v * Math.abs(T.lerpAt(T.lineK, s)), cap = latMax(v, CAR.mu * g) * (soft === 2 ? 0.6 : soft === 3 ? 0.62 : 1);
   const cd = CAR.cd * (c.drs ? 0.8 : 1) * (1 - 0.2 * c.tow) * (1 + 0.12 * c.damage), drag = cd * v * v / CAR.m + 0.3 + 9.81 * T.slope[i];
-  const trac = cap * 0.56 * Math.sqrt(Math.max(0.15, 1 - (lat / cap) ** 2));
+  const trac = cap * 0.56 * Math.sqrt(Math.max(0.15, 1 - (lat / cap) ** 2)) * (1 - 0.2 * (c.spin || 0)); // spinning tyres push less
   const power = (c.retired ? 0 : 1) * (CAR.power * (car.power ?? 1) * (0.97 + 0.03 * c.skill) * powerAt(Math.min(12000, c.rpm || 9000)) * (c.shift > 0.09 ? 0.45 : 1) + (c.boosting ? CAR.boostPower : 0)) * (1 - 0.1 * c.damage);
   let a;
   if (v < target) { a = Math.min(power / (CAR.m * Math.max(v, 8)), trac) - drag; c.throttle = 1; c.brake = 0; if (a * dt > target - v) a = (target - v) / dt; }
@@ -140,8 +140,13 @@ export function stepRail(c, dt, race) {
   const wl = T.wl[i] - 1.2, wr = c.pit ? 24 : T.wr[i] - 1.2; c.d = clamp(c.d, -wl, wr);
   c.vs = c.v; c.s = ((s + c.v * dt / (1 - c.d * T.k[i])) % L + L) % L;
   place(c, T, dt, false);
-  c.tyreWork = clamp(lat / cap, 0, 1) * clamp(v / 40, 0, 1.4); { const q = c.err, k = q?.kind, wild = k === 'wide' || k === 'off'; c.slide = wild || q?.over ? 0.5 : 0; c.lock = (wild && q.n < 0.45) || (k === 'late' && c.brake && (q.lock = (q.lock || 0) + dt) < 0.9) ? 0.8 : 0; } c.spin = v < 25 && c.throttle && race.phase !== 'grid' ? 0.15 : 0; // no smoke and no turning wheels before the lights go out
+  c.tyreWork = clamp(lat / cap, 0, 1) * clamp(v / 40, 0, 1.4); { const q = c.err, k = q?.kind, wild = k === 'wide' || k === 'off'; c.slide = wild || q?.over ? 0.5 : 0; c.lock = (wild && q.n < 0.45) || (k === 'late' && c.brake && (q.lock = (q.lock || 0) + dt) < 0.9) ? 0.8 : 0; } if (v < 0.5) c.away = c.kick = 0; else c.away += dt;
+  // away from a standstill the rear tyres spin: hard for a moment, once more as second gear goes in, then they grip. Nothing turns before the lights go out
+  if (c.shift > 0.09 && c.gear < 2 && v < 25) c.kick = 0.45; else c.kick = Math.max(0, (c.kick || 0) - dt * 1.4); const burn = c.burn ?? 0.2; c.spin = v < 25 && c.throttle && race.phase !== 'grid' ? burn * (Math.exp(-c.away / (0.3 + 0.75 * burn)) + c.kick) : 0;
 }
+
+// how hard a rival spins the rear tyres when the lights go out. Most hardly do, a few in every field do so badly
+export const eager = (id, seed = 1) => { const u = Math.abs(Math.sin(id * 12.9898 + seed * 4.1414) * 43758.5453) % 1; return 0.1 + 0.75 * u ** 4; };
 
 const P = {}, NEAR = []; // NEAR: gap, place across the road and speed of every car around the one being driven
 export function place(c, T, dt, snap) {

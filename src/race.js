@@ -3,7 +3,7 @@ import { HALF, PIT } from './track.js';
 import { stepPhysics, gearbox, gripOf, maxSteer, suspend, downforce, heatTyre, corners } from './physics.js';
 import { tuneOf } from './setup.js';
 import { wound } from './breakage.js';
-import { stepRail, place } from './ai.js';
+import { stepRail, place, eager } from './ai.js';
 import { stepLoose, lose, planFailures } from './trouble.js';
 import { Forecast } from './forecast.js';
 import { Sight } from './sight.js';
@@ -15,7 +15,7 @@ export class Race {
   // mode: 'race' | 'qualify' | 'trial' | 'drift' | 'show'; rule 'knockout' turns a race into an elimination
   constructor(track, o) {
     Object.assign(this, { track, manual: !!o.manual, mode: o.mode, laps: o.laps || 3, level: levelOf(o.level), help: o.help ?? 0, tc: o.tc ?? (o.help === undefined || o.help > 0), t: 0, raceT: 0, events: [], rule: o.rule || null, wait: !!o.wait, outs: 0, trouble: o.mode === 'race' && o.trouble !== false }); if (this.rule === 'knockout') { this.laps = 99; this.knock = LONG.first; } if (o.mode === 'drift') this.left = LONG.drift;
-    const seed = o.seed ?? (Math.random() * 1e9) | 0; this.rnd = rng(seed);
+    const seed = this.seed = o.seed ?? (Math.random() * 1e9) | 0; this.rnd = rng(seed);
     this.sky = o.forecast || new Forecast(o.sky || 'dry', seed); const L = track.length, all = [];
     const field = fieldOf(o.grid ? o.grid.length : o.cars ?? 8, o.team); (o.grid ? TEAMS.map((_, i) => i) : field).forEach(ti => TEAMS[ti].drivers.forEach((d, di) => all.push({ team: ti, name: d[0], code: d[1], di })));
     const me = all.find(c => c.team === o.team && c.di === 0); me.name = 'You'; me.code = 'YOU'; me.isPlayer = true;
@@ -64,7 +64,7 @@ export class Race {
     if (this.phase === 'grid') {
       if (!this.wait) this.lightT += dt; const n = clamp(Math.floor(this.lightT) + 1, 0, 5);
       if (n > this.lights) { this.lights = n; this.say('light', { n }); }
-      if (this.lightT > 4 + this.hold) { this.phase = 'race'; this.lights = 0; this.cars.forEach(c => { c.canDrive = true; c.react = c.isPlayer ? 0 : 0.18 + this.rnd() * 0.25; }); this.say('go'); const j = this.me; if (j.jumped) this.penalty(j, 5, 'jump start'); }
+      if (this.lightT > 4 + this.hold) { this.phase = 'race'; this.lights = 0; this.cars.forEach(c => { c.canDrive = true; c.react = c.isPlayer ? 0 : 0.18 + this.rnd() * 0.25; c.burn = eager(c.id, this.seed); }); this.say('go'); const j = this.me; if (j.jumped) this.penalty(j, 5, 'jump start'); }
     } else this.raceT += dt;
 
     for (const c of this.cars) {

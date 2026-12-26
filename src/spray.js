@@ -74,6 +74,18 @@ const DIST = 'uniform vec2 uClip; float dist(float d){ d=d*2.-1.; return 2.*uCli
 // the ray through this pixel, and how far along it the scene begins; how bright mist is at a height; and how sun behind it lights it up
 const EYE = 'ivec2 F=textureSize(tDepth,0), q=min(ivec2(gl_FragCoord.xy)*uN+uN/2,F-1); vec3 rd=vec3(((vec2(q)+.5)/vec2(F)*2.-1.+uRay.zw)*uRay.xy,-1.); float ln=length(rd); rd/=ln; float D=dist(texelFetch(tDepth,q,0).r)*ln;', LIT = h => `mix(.88,1.3,smoothstep(.2,5.,${h}))`, SUNNY = '(uNight>.5?1.:.4+2.2*pow(max(dot(rd,uSunV),0.),5.))';
 const FULL = 'void main(){ gl_Position=vec4(position.xy,0.,1.); }';
+// Smoke is not smooth: it rolls, tears and has a sunny and a shaded side. The clouds only say how much of it there is; this turbulence, which stands still in the world
+// and slowly boils upwards, gives it its shape. It is worked out once for each pixel, at half size, so it costs the same however many clouds lie on top of each other
+const CURL = `uniform mat3 uCam; uniform vec3 uPos,uSunW; uniform vec4 uRay; uniform float uNow,uRough;
+        vec3 hs(ivec3 p){ uvec3 q=uvec3(p+8192)*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; n^=n>>15; return vec3(uvec3(n,n>>10,n>>20)&1023u)/1023.; }
+        vec3 vn(vec3 p){ vec3 b=floor(p), f=p-b; f=f*f*(3.-2.*f); ivec3 i=ivec3(b); vec3 k=mix(hs(i),hs(i+ivec3(1,0,0)),f.x), l=mix(hs(i+ivec3(0,1,0)),hs(i+ivec3(1,1,0)),f.x), m=mix(hs(i+ivec3(0,0,1)),hs(i+ivec3(1,0,1)),f.x), n=mix(hs(i+ivec3(0,1,1)),hs(i+ivec3(1,1,1)),f.x); return mix(mix(k,l,f.y),mix(m,n,f.y),f.z); }
+        // x: how thick the smoke is at a point, 0 to 1; y: how much light this side of the roll catches
+        vec2 roll(vec3 p){ vec3 d=vec3(.7,-.55,.35)*uNow; p+=(vn(p*1.7+d.zxy)-.5)*.62; vec3 q=p+uSunW*.17; float c=vn(p*7.6+d*1.7).x*.18, n=vn(p*1.5+d*.5).x*.5+vn(p*3.4+d).y*.32, u=vn(q*1.5+d*.5).x*.5+vn(q*3.4+d).y*.32; return vec2(n+c,n-u); }
+        // the smoke is taken to lie on upright sheets, a good metre apart: its depth changes too quickly around the tyres to follow it exactly
+        vec2 sheets(vec3 rd,float o,float r,float dist){ float g=(o+r*dist)/1.3, k=floor(g); return mix(roll(uPos+rd*max(.2,(k*1.3-o)/r)),roll(uPos+rd*max(.2,((k+1.)*1.3-o)/r)),smoothstep(.15,.85,g-k)); }
+        vec2 curl(vec2 px,vec2 size,float dist,float m){ vec3 rd=uCam*normalize(vec3((px/size*2.-1.+uRay.zw)*uRay.xy,-1.)); float w=smoothstep(-.13,.13,abs(rd.x)-abs(rd.z)); vec2 n=vec2(0.); if(w>0.) n+=w*sheets(rd,uPos.x,rd.x,dist); if(w<1.) n+=(1.-w)*sheets(rd,uPos.z,rd.z,dist);
+          float far=smoothstep(45.,12.,dist), torn=smoothstep(.3,.66,n.x+.17*min(m,2.))*1.4; return vec2(mix(1.,torn,uRough*mix(.5,1.,far)),1.+(clamp(n.y*3.2,-.4,.4)-.14*smoothstep(.2,1.8,m))*uRough*mix(.5,1.,far)); }
+`;
 export class SprayPass extends Pass {
   // main: the target the scene was drawn into, for its depth
   // smoky: for smoke and dust, which carry their colour in a second picture and may come right up to the eye
@@ -98,7 +110,7 @@ export class SprayPass extends Pass {
           // the cloud is longer than it is wide: squeeze space along it until it is round
           float k=vS.x/vS.y-1.; vec3 o=-vC.xyz-vU*dot(vC.xyz,vU)*k, d=rd+vU*dot(rd,vU)*k; float a=dot(d,d), t=-dot(o,d)/a; vec3 h=o+d*t; float g=(exp(-.5*dot(h,h)/(vS.x*vS.x))-.071)*1.12; if(g<=0.) discard;
           float sr=vS.x/sqrt(a), m=vS.z*sr*g*(phi((D-t)/sr)-phi(-t/sr)), fine=smoothstep(2.,11.,t), bulge=.5; if(fine>0.){ vec4 n=textureLod(deck,vec2(dot(h,vR),dot(h,vP))/vS.x*(.07+.05*vT.z)+vT.xy,vC.w); bulge=n.g; m*=mix(1.,smoothstep(-.05,.95,clamp((n.r*.6+n.b*.4-.5)*2.8+.5,0.,1.)+g*.7-.3)*1.55,fine); }
-          float L=${LIT('vS.w+dot(h,uUp)')}*(1.+.5*(bulge-.5)*fine), S=vT.w*${SUNNY}, near=exp(-max(t,0.)/28.); ${smoky ? 'oA=vec4(m,m*near,m*near*L,m*near*S); oB=vec4(vTone*m*near,1.);' : 'gl_FragColor=vec4(m,m*near,m*near*L,m*near*S);'} }` });
+          float L=${LIT('vS.w+dot(h,uUp)')}*(1.+.5*(bulge-.5)*fine), S=vT.w*${SUNNY}, near=exp(-max(t,0.)/28.); ${smoky ? 'oA=vec4(m,m*near,m*near*L,m*near*S); oB=vec4(vTone*m*near,m*max(t,.2));' : 'gl_FragColor=vec4(m,m*near,m*near*L,m*near*S);'} }` });
     const o = new THREE.Mesh(spray.geo, m); o.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(o); this.near = [0, 0, 0, 2, 2]; this.seen = [0, 0, 0, 2, 2];
     const bank = this.bank = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: U,
       vertexShader: `uniform vec4 uEye,uBox; uniform float uNight; uniform sampler2D uLamp; flat varying float vS; ${FRONT} void main(){ vS=uNight>.5?texture2D(uLamp,(uEye.xz-uBox.xy)*uBox.zw).r*1.5:1.-uShade.w*shadeAt(uEye.xyz); gl_Position=vec4(position.xy,0.,1.); }`,
@@ -113,16 +125,19 @@ export class SprayPass extends Pass {
           a=L.w*seen*(1.-exp(-m*1.6))*exp(-m*.16); if(a<=.004) return; float r=max(.34+.2*min(m,4.),-c.z*.008); gl_Position=projectionMatrix*(c+vec4(position.xy*r*2.4,0.,0.)); gl_Position.z=0.; }`,
       fragmentShader: 'varying vec2 q; varying float a; void main(){ float r=dot(q,q); if(r>1.) discard; float g=exp(-r*5.)-.0067, c=exp(-r*60.); gl_FragColor=vec4((vec3(1.,.07,.035)*g*.8+vec3(1.3,.2,.1)*c)*a,1.); }' })); gm.frustumCulled = false; this.glow.add(gm);
     // full size again: each pixel takes the small samples that lie at its own distance. Where near meets far it is then blended with its neighbours, so the edges of cars stay smooth against bright mist
-    this.over = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tDepth: U.tDepth, uClip: U.uClip, uN: U.uN, tScene: { value: null }, tMist: { value: this.rt.texture }, uSky: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uMost: { value: 0.95 }, tTone: { value: smoky ? this.rt.textures[1] : null } }, vertexShader: FULL,
-      fragmentShader: `uniform sampler2D tScene,tMist,tDepth${smoky ? ',tTone' : ''}; uniform int uN; uniform vec3 uSky,uSun; uniform float uMost; ${DIST} ${smoky ? 'vec3 tone=vec3(1.);' : ''}
+    this.over = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tDepth: U.tDepth, uClip: U.uClip, uN: U.uN, tScene: { value: null }, tMist: { value: this.rt.texture }, uSky: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uMost: { value: 0.95 }, tTone: { value: smoky ? this.rt.textures[1] : null }, tCurl: { value: smoky ? (this.rc = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })).texture : null } }, vertexShader: FULL,
+      fragmentShader: `uniform sampler2D tScene,tMist,tDepth${smoky ? ',tTone,tCurl' : ''}; uniform int uN; uniform vec3 uSky,uSun; uniform float uMost; ${DIST} ${smoky ? 'vec3 tone=vec3(1.);' : ''}
         vec3 lay(vec3 c,vec4 m){ return mix(c,(uSky*m.z+uSun*m.w)/max(m.y,1e-6)${smoky ? '*tone' : ''},uMost*(1.-exp(-m.x))); }
         void main(){ ivec2 P=ivec2(gl_FragCoord.xy), F=textureSize(tDepth,0), H=textureSize(tMist,0); vec2 g=(vec2(P)-float(uN/2))/float(uN), b=floor(g), f=g-b; vec4 s[4]; float z[4], w[4]; float lo=1e9, hi=0.;
           for(int i=0;i<4;i++){ ivec2 o=ivec2(i&1,i>>1), h=clamp(ivec2(b)+o,ivec2(0),H-1); s[i]=texelFetch(tMist,h,0); z[i]=dist(texelFetch(tDepth,min(h*uN+uN/2,F-1),0).r); w[i]=(o.x>0?f.x:1.-f.x)*(o.y>0?f.y:1.-f.y); lo=min(lo,z[i]); hi=max(hi,z[i]); }
-          ${smoky ? 'vec3 ts=vec3(0.); float tw=0.; for(int i=0;i<4;i++){ ivec2 h=clamp(ivec2(b)+ivec2(i&1,i>>1),ivec2(0),H-1); ts+=texelFetch(tTone,h,0).rgb; tw+=s[i].y; } if(tw>1e-5) tone=ts/tw;' : ''} vec3 c=texelFetch(tScene,P,0).rgb; float me=dist(texelFetch(tDepth,P,0).r); lo=min(lo,me); hi=max(hi,me);
+          ${smoky ? 'vec3 ts=vec3(0.); float tw=0.; for(int i=0;i<4;i++){ ivec2 h=clamp(ivec2(b)+ivec2(i&1,i>>1),ivec2(0),H-1); ts+=texelFetch(tTone,h,0).rgb; tw+=s[i].y; vec2 k=texelFetch(tCurl,h,0).xy*2.; s[i].x*=k.x; s[i].zw*=k.y; } if(tw>1e-5) tone=ts/tw;' : ''} vec3 c=texelFetch(tScene,P,0).rgb; float me=dist(texelFetch(tDepth,P,0).r); lo=min(lo,me); hi=max(hi,me);
           if(hi-lo<.06*lo){ vec4 m=vec4(0.); for(int i=0;i<4;i++) m+=s[i]*w[i]; c=lay(c,m); }
           else { vec3 all=vec3(0.); for(int k=0;k<5;k++){ ivec2 Q=clamp(P+(k==0?ivec2(0):k<3?ivec2(k*2-3,0):ivec2(0,k*2-7)),ivec2(0),F-1); float y=k==0?me:dist(texelFetch(tDepth,Q,0).r), sum=0.; vec4 m=vec4(0.); for(int i=0;i<4;i++){ float q=(w[i]+.02)/(.004+abs(z[i]-y)/y); m+=s[i]*q; sum+=q; } all+=lay(k==0?c:texelFetch(tScene,Q,0).rgb,m/sum)*(k==0?.44:.14); } c=all; }
           gl_FragColor=vec4(c,1.); }` }));
   }
+  // the turbulence of the smoke, as a picture of half size: how thick and how bright it is at each point
+  whirl() { return this.boil ||= new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { tMist: { value: this.rt.texture }, tTone: { value: this.rt.textures[1] }, uCam: { value: new THREE.Matrix3() }, uPos: { value: new THREE.Vector3() }, uSunW: { value: SUN }, uRay: this.U.uRay, uNow: this.U.uNow, uRough: { value: 1 } }, vertexShader: FULL,
+    fragmentShader: `uniform sampler2D tMist,tTone; ${CURL} void main(){ ivec2 q=ivec2(gl_FragCoord.xy); float m=texelFetch(tMist,q,0).x; gl_FragColor=vec4(.5,.5,0.,1.); if(m>.008) gl_FragColor.xy=.5*curl(gl_FragCoord.xy,vec2(textureSize(tMist,0)),texelFetch(tTone,q,0).a/m,m); }` })); }
   // car i's light, by where it is, which way the car points and how bright it shines; it can only be seen from behind
   light(i, m, on) { const q = this.lights[i], e = m.elements, c = this.view.cam.position; if (!q) return; q.set(...LAMP, 1).applyMatrix4(m); const x = c.x - q.x, y = c.y - q.y, z = c.z - q.z; q.w = on * smooth(-0.05, 0.4, -(e[0] * x + e[1] * y + e[2] * z) / Math.max(0.1, Math.hypot(x, y, z))); }
   // measures the mist around the camera, smoothed a little so it swells and thins rather than jumps. From the driver's seat it is drawn thinner than it is, so your own car and the next few metres stay readable
@@ -130,7 +145,7 @@ export class SprayPass extends Pass {
     const p = this.view.cam.position, N = this.spray.around(p, h, o, this.near), S = this.seen, k = cut ? 1 : 1 - Math.exp(-dt * 9), U = this.U, was = S[0]; S[0] += (N[0] - S[0]) * k; if (N[0]) for (let i = 1; i < 5; i++) S[i] += (N[i] - S[i]) * (was < 1e-4 ? 1 : k);
     this.bank.visible = S[0] > 0.002; U.uBank.value.set(S[0] * o.gain * (o.own ? 1 : 0.55) / (6.2832 * S[3] * S[4]), S[1], S[2], 0); U.uWide.value.set(S[3], S[4], 1); U.uSide.value.set(-Math.sin(h), 0, Math.cos(h)).transformDirection(this.view.cam.matrixWorldInverse); U.uEye.value.set(p.x, p.y, p.z, o.high); U.uGain.value = o.gain; U.uZoom.value = o.tv ? this.view.cam.projectionMatrix.elements[5] : 0; U.uBirth.value = o.birth; U.uFade.value = o.fade; U.uOwn.value = o.own;
   }
-  setSize(w, h) { this.w = w; this.h = h; this.rt.setSize(Math.max(1, Math.ceil(w / this.N)), Math.max(1, Math.ceil(h / this.N))); }
+  setSize(w, h) { this.w = w; this.h = h; for (const t of [this.rt, this.rc]) t?.setSize(Math.max(1, Math.ceil(w / this.N)), Math.max(1, Math.ceil(h / this.N))); }
   render(r, write, read) {
     const { U, view } = this, cam = view.cam, P = cam.projectionMatrix.elements, e = cam.matrixWorldInverse.elements, atm = view.atm, fog = view.scene.fog, O = this.over.material.uniforms, night = W.uNight.value > 0.5, old = r.autoClear;
     // from behind the wheel your own smoke must not hide the road, so it starts further from the eye
@@ -138,6 +153,6 @@ export class SprayPass extends Pass {
     r.getClearColor(this.cc ||= new THREE.Color()); const ca = r.getClearAlpha(); r.setClearColor(0, 0); r.autoClear = false; r.setRenderTarget(this.rt); r.clear(true, false, false); r.render(this.scene, cam); r.setClearColor(this.cc, ca);
     // water mist is a pale grey with only a hint of the haze around it, or it would look like dust at sunset; then comes whatever sun or floodlight reaches it
     const grey = fog.color.r * 0.3 + fog.color.g * 0.59 + fog.color.b * 0.11;
-    O.tScene.value = read.texture; O.tMist.value = this.rt.texture; O.uSky.value.setRGB(grey * 0.98, grey, grey * 1.04).lerp(fog.color, 0.3).multiplyScalar((1.08 + 0.47 * atm.dark) * (1 + (atm.fl || 0) * 0.6)); O.uSun.value.copy(atm.sun.color).multiplyScalar(atm.sun.intensity * (night ? 0.085 : 0.055)); r.setRenderTarget(write); this.over.render(r); if (!this.smoky && this.lights.some(q => q.w > 0.01)) r.render(this.glow, cam); r.autoClear = old;
+    if (this.smoky) { const q = this.whirl(), B = q.material.uniforms; B.uCam.value.setFromMatrix4(cam.matrixWorld); B.uPos.value.copy(cam.position); r.setRenderTarget(this.rc); q.render(r); } O.tScene.value = read.texture; O.tMist.value = this.rt.texture; O.uSky.value.setRGB(grey * 0.98, grey, grey * 1.04).lerp(fog.color, 0.3).multiplyScalar((1.08 + 0.47 * atm.dark) * (1 + (atm.fl || 0) * 0.6)); O.uSun.value.copy(atm.sun.color).multiplyScalar(atm.sun.intensity * (night ? 0.085 : 0.055)); r.setRenderTarget(write); this.over.render(r); if (!this.smoky && this.lights.some(q => q.w > 0.01)) r.render(this.glow, cam); r.autoClear = old;
   }
 }
