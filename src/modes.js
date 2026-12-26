@@ -33,6 +33,8 @@ export const keyOf = o => [o.track, o.reverse ? 'r' : 'n', o.sky].join('-'); // 
 
 // ---- championship
 export const newSeason = (team, level, laps, cars = 8) => ({ team, level, laps, cars, round: 0, pts: {}, wins: {}, log: [] });
+// championships from the first version had six rounds and eight cars. One that is under way simply goes on; one that was over stays over
+export function fromSix(se) { if (se && !se.cars) { se.cars = 8; if (se.round >= 6) se.round = ROUNDS.length; } return se; }
 export const drivers = (team, cars = 8) => fieldOf(cars, team).flatMap(i => TEAMS[i].drivers.map((d, j) => i === team && j === 0 ? { code: 'YOU', name: 'You', team: i, me: true } : { code: d[1], name: d[0], team: i }));
 // what one driver earns: nothing for a car that retired; the fastest lap adds a point
 export const pointsFor = (i, out, fastest) => out ? 0 : (POINTS[i] || 0) + (fastest ? 1 : 0);

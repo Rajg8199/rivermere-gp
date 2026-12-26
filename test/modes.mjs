@@ -1,5 +1,5 @@
 // Weather, wet tyres, elimination, time-trial ghost, drift clock and championship points, all without graphics.
-import { buildTrack } from '../src/track.js'; import { layout } from '../src/tracks.js'; import { Race, autopilot } from '../src/race.js'; import { Forecast } from '../src/forecast.js'; import { Tape } from '../src/tape.js'; import { newSeason, scoreRound, standings, packGhost, ghostAt, ROUNDS, POINTS, LONG } from '../src/modes.js';
+import { buildTrack } from '../src/track.js'; import { layout } from '../src/tracks.js'; import { Race, autopilot } from '../src/race.js'; import { Forecast } from '../src/forecast.js'; import { Tape } from '../src/tape.js'; import { newSeason, fromSix, plan, scoreRound, standings, packGhost, ghostAt, ROUNDS, POINTS, LONG } from '../src/modes.js';
 const dt = 1 / 120; let fail = 0; const ok = (c, m, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + m, x); if (!c) fail++; }, inp = () => ({ steer: 0, throttle: 0, brake: 0 }), f1 = v => +v.toFixed(1), tracks = {}, track = (id, rev) => tracks[id + rev] ||= buildTrack(layout(id, rev));
 const run = (r, sec, each) => { const q = inp(); for (let n = 0; n < sec * 120; n++) { if (!r.me.rail) autopilot(r.me, r, q, 0.9); r.step(dt, q); const e = r.events.splice(0); if (each?.(e, r) === false) break; } return r; };
 const part = process.argv[2] || 'all', on = p => part === 'all' || part === p;
@@ -32,4 +32,12 @@ if (on('trial')) {
 }
 if (on('drift')) { const T = track('rivermere', false), r = new Race(T, { mode: 'drift', team: 0, tyre: 'soft', help: 0, seed: 1 }); let end = 0; run(r, 140, ev => { if (ev.some(e => e.type === 'finish')) { end = r.raceT; return false; } }); ok(Math.abs(end - LONG.drift) < 0.2, 'the drift challenge ends on time', `${f1(end)} s`); }
 if (on('season')) { const se = newSeason(1, 'medium', 3), o = standings(se).map(d => d.code); for (let i = 0; i < ROUNDS.length; i++) scoreRound(se, [...o.slice(i % 8), ...o.slice(0, i % 8)], o[0]); const st = standings(se), sum = st.reduce((a, d) => a + d.pts, 0); ok(sum === ROUNDS.length * (POINTS.slice(0, 8).reduce((a, b) => a + b) + 1) && se.round === ROUNDS.length && se.log.length === ROUNDS.length, 'championship points add up', String(sum)); ok(st.every((d, i) => !i || d.pts <= st[i - 1].pts) && st.filter(d => d.me).length === 1, 'the table is in order and has you in it'); }
+// championships saved by the first version, which had six rounds and eight cars and did not write down how many
+if (on('season')) {
+  const old = round => ({ team: 3, level: 70, laps: 5, round, pts: { YOU: 90, VOS: 22 }, wins: { YOU: 3 }, log: Array(round).fill(1) }), next = se => plan({ mode: 'season', season: se, team: 0, cars: 20, level: 50, laps: 3, tyre: 'soft', tyreWet: 'wet' });
+  const over = fromSix(old(6)), p = next(over); ok(!p.live && over.round === ROUNDS.length && standings(over)[0].me && standings(over).length === 8, 'a championship that was over after six rounds stays over', `${standings(over)[0].pts} points`);
+  const on5 = fromSix(old(5)), q = next(on5); ok(q.live && q.round === 5 && q.cars === 8 && q.team === 3 && q.laps === 5 && q.level === 70, 'one that is under way goes on with its own cars, laps and level');
+  const o = standings(on5).map(d => d.code); scoreRound(on5, o, o[0]); const back = fromSix(JSON.parse(JSON.stringify(on5))), r = next(back); ok(back.round === 6 && r.live && r.round === 6, 'and still has its seventh round to come after the game has been closed'); scoreRound(back, o, o[0]); ok(!next(back).live, 'which is then the last');
+  const now = newSeason(1, 50, 3, 20); now.round = 6; ok(fromSix(now).round === 6 && fromSix(now).cars === 20 && fromSix(null) === null, 'championships of today are left alone');
+}
 process.exit(fail ? 1 : 0);

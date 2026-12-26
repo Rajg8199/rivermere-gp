@@ -29,7 +29,7 @@ import { spoken } from './keys.js';
 import { setupDuel } from './challenge.js';
 import { setupTouch } from './touch.js';
 import { setupInstall } from './install.js';
-import { ROUNDS, TIMES, SKIES, MEDALS, plan, newSeason, scoreRound, pointsFor, likelyGrid, standings, packGhost, keyOf, nameOf, medal } from './modes.js';
+import { ROUNDS, TIMES, SKIES, MEDALS, plan, newSeason, fromSix, scoreRound, pointsFor, likelyGrid, standings, packGhost, keyOf, nameOf, medal } from './modes.js';
 import { UI, $, fmt, ord, num } from './ui.js';
 
 const DT = 1 / 120, KEY = 'rivermere-gp', FONT = '"Archivo Variable", sans-serif', args = new URLSearchParams(location.search + '&' + location.hash.slice(1)), coarse = matchMedia('(pointer: coarse)').matches;
@@ -38,7 +38,7 @@ const save = Object.assign({ mode: 'race', track: 'rivermere', reverse: false, t
 // settings from earlier versions: one level for all race sound, one for music, and best laps for a single circuit
 if ('vol' in save) { save.eng = save.fx = save.amb = save.vol; delete save.vol; } if ('mus' in save) { save.tunes = Math.min(1, Math.round(save.mus / 0.45 * 14) / 20); delete save.mus; } if ('best' in save) { if (save.best) save.bests['rivermere-n-dry'] ??= save.best; delete save.best; }
 if (!save.tunesV) { if (save.style === 'dnb') save.style = 'auto'; save.tunesV = 2; } // drum and bass used to be everybody's starting piece; now each circuit has its own
-save.log = { races: 0, wins: 0, podiums: 0, laps: 0, ...save.log }; save.level = levelOf(save.level); // Easy, Medium and Hard became 0, 50 and 100
+fromSix(save.season); save.log = { races: 0, wins: 0, podiums: 0, laps: 0, ...save.log }; save.level = levelOf(save.level); // Easy, Medium and Hard became 0, 50 and 100
 const store = () => write(KEY, save), place = n => n + ord(n), sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const TIPS = ['Brake in a straight line, then turn. The tyres cannot do both at once.', 'Within a second of the car ahead you may open DRS on the next straight.', 'Soft tyres are quick for about three laps. Medium ones last twice as long.', 'The battery charges when you brake. Spend it on the way out of a corner.', 'Follow closely on the straights: the car ahead cuts the air for you.', 'Run wide and the lap is deleted. After three warnings it costs five seconds.', 'Green inter tyres are for a damp road, blue wet tyres for heavy rain and snow.', 'Smooth steering keeps the tyres cool, and cool tyres last longer.', 'Yellow means trouble ahead. Lift, look, and choose your line early.', 'A stop repairs damage as well as fitting new tyres.', 'Follow the line on the road: go on green, hold on amber, brake on red.', 'Every race pays prize money. Spend it on your own car in the garage.', 'A lighter chassis helps everywhere: speeding up, braking and turning.'];
