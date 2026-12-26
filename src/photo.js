@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { clamp } from './spec.js';
 import { $ } from './ui.js';
+import { LEAN } from './tex.js';
 // Photo mode: the race stands still, and the player walks round it with a camera.
+// An iPhone or iPad hands the picture to its own sheet, where it can be put with the other photos. false: that was not allowed, so it goes to the downloads
+const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), share = async pic => { try { await navigator.share({ files: [pic] }); return true; } catch (e) { return e.name === 'AbortError'; } };
 const V3 = THREE.Vector3, fovOf = mm => Math.atan(12 / mm) * 360 / Math.PI; // the lens in millimetres, as on a camera with film 24 mm high
 const base64 = blob => new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.readAsDataURL(blob); });
 export class Photo {
@@ -29,12 +32,12 @@ export class Photo {
     const { view, T } = this.o, t = T(), p = view.views[this.i].root.position; this.at.set(p.x, p.y + 0.5, p.z).add(this.pan); const e = this.eye.set(Math.cos(this.el) * Math.cos(this.az), Math.sin(this.el), Math.cos(this.el) * Math.sin(this.az)).multiplyScalar(this.dist).add(this.at), q = t.project(e.x, e.z, -1, this.j ||= {}), road = Math.abs(q.d) < 13 ? t.lerpAt(t.y, q.s) : -1e9; e.y = Math.max(e.y, Math.max(road, view.world.ground(e.x, e.z)) + 0.16);
     cam.position.copy(e); cam.up.set(0, 1, 0); cam.lookAt(this.at); cam.rotateZ(-this.tilt * Math.PI / 180); if (this.jig) cam.setViewOffset(1e3 * cam.aspect, 1e3, this.jig[0], this.jig[1], 1e3 * cam.aspect, 1e3); view.blur.enabled = this.blur > 0 && !!view.comp.renderTarget2.depthTexture; view.blur.amount = this.blur * 0.1 * clamp(this.lens / 45, 0.6, 2.4); view.blur.focus = e.distanceTo(p); return { fov: fovOf(this.lens), look: this.at };
   }
-  // one picture at 4K or more, whatever the window shows. It is drawn nine times, each a fraction of a point aside and with the blur turned a little, and the average is kept: smooth edges, no noise
+  // one picture at 4K or more, whatever the window shows (a phone has room for 1440 lines). It is drawn nine times, each a fraction of a point aside and with the blur turned a little, and the average is kept: smooth edges, no noise
   async save() {
-    if (this.busy) return; this.busy = true; const { view, draw, name, tap, app } = this.o, done = t => { $('phDone').textContent = t; }; done('Developing'); await new Promise(r => setTimeout(r, 30)); try {
-      view.quality(view.q, Math.max(2160, view.lines), false); draw(); const c = view.r.domElement, copy = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }), g = copy.getContext('2d'), step = 1e3 / c.height; for (let i = 0; i < 9; i++) { this.jig = [((i * 0.7549) % 1 - 0.5) * step, ((i * 0.5698) % 1 - 0.5) * step]; view.blur.turn = i / 9; draw(); g.globalAlpha = 1 / (i + 1); g.drawImage(c, 0, 0); } this.jig = null; view.blur.turn = 0; view.quality(view.q, this.keep[1], false); draw(); tap(); const f = $('phFlash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    if (this.busy) return; this.busy = true; const { view, draw, name, tap, app } = this.o, done = t => { $('phDone').textContent = t; }; done('Developing'); await new Promise(r => setTimeout(r, 30)); if (!this.on) { done(''); this.busy = false; return; } /* photo mode was left in between */ try {
+      view.quality(view.q, Math.max(LEAN ? 1440 : 2160, view.lines), false); draw(); const c = view.r.domElement, copy = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }), g = copy.getContext('2d'), step = 1e3 / c.height; for (let i = 0; i < 9; i++) { this.jig = [((i * 0.7549) % 1 - 0.5) * step, ((i * 0.5698) % 1 - 0.5) * step]; view.blur.turn = i / 9; draw(); g.globalAlpha = 1 / (i + 1); g.drawImage(c, 0, 0); } this.jig = null; view.blur.turn = 0; view.quality(view.q, this.keep[1], false); draw(); tap(); const f = $('phFlash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
       const blob = await new Promise(r => copy.toBlob(r, 'image/jpeg', 0.94)), d = new Date(), two = n => String(n).padStart(2, '0'), file = `Rivermere GP ${name()} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}.jpg`; this.last = { file, w: copy.width, h: copy.height, size: blob.size };
-      if (app) { app.postMessage({ save: file, data: await base64(blob) }); done(''); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); done(`Saved to your downloads, ${copy.width} \u00d7 ${copy.height}`); }
+      if (app) { app.postMessage({ save: file, data: await base64(blob) }); done(''); } else if (apple && navigator.canShare?.({ files: [new File([blob], file, { type: 'image/jpeg' })] }) && await share(new File([blob], file, { type: 'image/jpeg' }))) done(''); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); done(`Saved to your downloads, ${copy.width} \u00d7 ${copy.height}`); }
     } catch (e) { console.error(e); this.jig = null; done('The picture could not be saved'); } this.busy = false;
   }
 }
