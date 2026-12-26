@@ -31,11 +31,23 @@ const STORM = { // rain, and changing weather once the storm is overhead: how mu
 const GLOW = { woods: [0.03, 0.022, 0.018], city: [0.22, 0.13, 0.06], park: [0.04, 0.028, 0.018], desert: [0.07, 0.045, 0.024], alpine: [0.02, 0.018, 0.02] }; // town lights on the horizon at night
 
 // ---------------------------------------------------------------- sky
+// Two small blocks of numbers that repeat in every direction, worked out once: random numbers, and how close each point is to the nearest of many scattered ones.
+// The clouds are built from them. Reading a block is about twenty times less work for the graphics chip than working the numbers out again for every point of every cloud, which kept slow chips busy for ten seconds
+const h1 = (x, y, z) => { const n = Math.imul(Math.imul(x, 1597334677) ^ Math.imul(y, 3812015801) ^ Math.imul(z, 2798796415), 1597334677); return ((n ^ (n >>> 15)) >>> 8) / 16777216; };
+const block = (n, a) => Object.assign(new THREE.Data3DTexture(a, n, n, n), { format: THREE.RedFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, wrapR: THREE.RepeatWrapping, unpackAlignment: 1, needsUpdate: true });
+const smoothBlock = () => { const n = 64, a = new Uint8Array(n ** 3), at = i => i < 48 ? i : i - n; for (let k = 0, o = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a[o++] = h1(at(i), at(j), at(k)) * 255.99; return block(n, a); };
+const heapBlock = (cells = 8, fine = 9) => {
+  const n = cells * fine, a = new Uint8Array(n ** 3), P = new Float32Array(cells ** 3 * 3), m = q => (q + cells) % cells; for (let k = 0, o = 0; k < cells; k++) for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) for (const s of [0, 71, 137]) P[o++] = h1(i + s, j + s, k + s);
+  const near = new Float32Array(81); for (let k = 0; k < cells; k++) for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+    let q = 0; for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let d = -1; d < 2; d++) { const e = (m(i + d) + (m(j + b) + m(k + c) * cells) * cells) * 3; near[q++] = d + P[e]; near[q++] = b + P[e + 1]; near[q++] = c + P[e + 2]; }
+    for (let z = 0; z < fine; z++) for (let y = 0; y < fine; y++) for (let x = 0; x < fine; x++) { const u = (x + 0.5) / fine, v = (y + 0.5) / fine, w = (z + 0.5) / fine; let l = 1; for (let e = 0; e < 81; e += 3) { const f = near[e] - u, g = near[e + 1] - v, h = near[e + 2] - w, r = f * f + g * g + h * h; if (r < l) l = r; } a[i * fine + x + (j * fine + y + (k * fine + z) * n) * n] = (1 - Math.sqrt(l)) * 255; }
+  } return block(n, a);
+};
 // hashed with whole numbers: rounding in fractional maths differs between neighbouring cells on some graphics chips and leaves hard edges
-const NOISE = `float h1(vec3 p){ uvec3 q=uvec3(ivec3(floor(p)))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; return float((n^(n>>15))>>8)/16777216.; }
-  float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
+const NOISE = `uniform highp sampler3D tSmooth,tHeaps; float h1(vec3 p){ uvec3 q=uvec3(ivec3(floor(p)))*uvec3(1597334677u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334677u; return float((n^(n>>15))>>8)/16777216.; }
+  float n3(vec3 x){ vec3 i=floor(x), f=x-i; f=f*f*(3.-2.*f); return textureLod(tSmooth,(i+f+.5)/64.,0.).r; }`;
 const BAKE = `varying vec2 u; uniform vec3 sun,hor,mid,zen,lit,low,high,moon,town,oh,oz; uniform vec4 glow; uniform float cover,over,stars; ${NOISE}
-  float worley(vec3 x){ vec3 i=floor(x), f=fract(x); float m=1.; for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) for(int c=-1;c<=1;c++){ vec3 g=vec3(a,b,c), o=vec3(h1(i+g),h1(i+g+71.),h1(i+g+137.)), d=g+o-f; m=min(m,dot(d,d)); } return 1.-sqrt(m); }
+  float worley(vec3 x){ return textureLod(tHeaps,x/8.,0.).r; }
   // heaps of cloud with a flat base: broad shapes, then rounded billows, then finer and finer ones eaten out of the edges
   float dens(vec3 p, bool fine){ float y=(p.y-1500.)/1800.; if(y<0.||y>1.) return 0.; vec3 q=p*.00034+vec3(3.7,0.,1.9); float b=n3(q)*.52+n3(q*2.03+5.)*.3+n3(q*4.1+9.)*.18, w=worley(q*vec3(2.6,3.1,2.6)+n3(q*1.7)*.7), cov=cover+.09*sin(p.x*.00011+1.)*cos(p.z*.00009), s=b*.66+w*.34-(1.-smoothstep(0.,.05,y))*.4-smoothstep(.2,1.,y)*.3*(1.4-n3(vec3(q.xz*.9,3.))), d=(s-cov)*4.2; if(d<=0.) return 0.;
     if(fine){ float e=worley(q*8.+n3(q*5.))*.5+worley(q*19.)*.3+n3(q*46.)*.2; d-=(1.-e)*1.1*(1.-smoothstep(.2,1.4,d)*.75); } return clamp(d,0.,1.); }
@@ -70,7 +82,7 @@ const CLOUD = `uniform sampler2D deck; uniform vec4 slide; uniform vec3 sHor,sZe
 export class Atmosphere {
   constructor(scene, renderer, light) {
     this.scene = scene; this.r = renderer; const w = this.w = light ? 2048 : 4096, h = this.h = light ? 512 : 1024; this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter });
-    const U = this.U = { sun: { value: SUN }, moon: { value: V(0.5, 0.42, -0.62).normalize() }, glow: { value: new THREE.Vector4() }, cover: { value: 0.545 }, over: { value: 0 }, stars: { value: 0 } }; for (const k of ['hor', 'mid', 'zen', 'lit', 'low', 'high', 'town', 'oh', 'oz']) U[k] = { value: V(0, 0, 0) };
+    const U = this.U = { sun: { value: SUN }, moon: { value: V(0.5, 0.42, -0.62).normalize() }, glow: { value: new THREE.Vector4() }, cover: { value: 0.545 }, over: { value: 0 }, stars: { value: 0 }, tSmooth: { value: smoothBlock() }, tHeaps: { value: heapBlock() } }; for (const k of ['hor', 'mid', 'zen', 'lit', 'low', 'high', 'town', 'oh', 'oz']) U[k] = { value: V(0, 0, 0) };
     this.baker = new THREE.Scene(); const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: U, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: BAKE })); q.frustumCulled = false; this.baker.add(q); this.flat = new THREE.Camera();
     this.boltU = { value: 0 }; this.S = { deck: { value: null }, slide: { value: new THREE.Vector4() }, boltAt: { value: V(0, 0.3, 1) }, sunOut: { value: 1 }, patchy: { value: 1 } }; for (const k of ['sHor', 'sZen', 'sLit', 'sTown']) this.S[k] = { value: V(0, 0, 0) }; this.wind = V(1, 0, 0); this.mid = [0, 0]; this.dark = 0; this.disc = { value: 1 }; this.ground = { value: V(0.35, 0.36, 0.33) }; const mk = env => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, map: { value: this.rt.texture }, env: { value: env ? 1 : 0 }, disc: this.disc, night: W.uNight, ground: this.ground, bolt: this.boltU, ...this.S, ...W },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); vec4 p = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = p.xyww; }',
