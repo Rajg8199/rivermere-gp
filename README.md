@@ -1,10 +1,35 @@
 # Rivermere GP
 
-A 3D formula racing game for Windows, Mac, Android and iPhone. It runs in the browser, can be installed like an app, and also comes as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
+A 3D formula racing game for Windows, Mac, Android and iPhone. It runs in the browser, and there are small apps for Windows and the Mac. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
 
-**[Play it in your browser](https://rivermere-gp.vercel.app)**
+**[See the film and download the game](https://rivermere-gp.vercel.app)** or **[play it in your browser](https://rivermere-gp.vercel.app/play/)**
 
 ![Racing at Rivermere at sunset](docs/race.jpg)
+
+## Download
+
+| Your computer | File |
+| --- | --- |
+| Windows 10 or 11 | [Rivermere-GP-Setup.exe](https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP-Setup.exe) |
+| Mac with macOS 14 or newer, Apple silicon or Intel | [Rivermere-GP.dmg](https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP.dmg) |
+
+Both hold the whole game, take a few megabytes and also work without the internet. On Windows, F11 fills the whole screen, and the photographs you take are in Pictures.
+
+### The first start
+
+The game is free and not signed with a paid certificate, so your computer asks once.
+
+**Windows**
+
+1. If the browser holds the download back, choose Keep in its list of downloads.
+2. Open Rivermere-GP-Setup.exe. A blue window says "Windows protected your PC".
+3. Press More info, then Run anyway.
+
+**Mac**
+
+1. Open Rivermere-GP.dmg, drag Rivermere GP onto Applications, and open it there.
+2. A message says that Apple could not check it. Press Done.
+3. Open System Settings, then Privacy & Security, scroll down to "Rivermere GP was blocked", press Open Anyway, and confirm it.
 
 ## Circuits
 
@@ -55,7 +80,7 @@ Every race pays prize money. Spend it on your own car:
 
 ## On your device
 
-Open **[rivermere-gp.vercel.app](https://rivermere-gp.vercel.app)** in a current browser. To keep it as an app, with its own icon, the whole screen and no need for a connection:
+Open **[rivermere-gp.vercel.app/play](https://rivermere-gp.vercel.app/play/)** in a current browser. To keep it as an app, with its own icon, the whole screen and no need for a connection:
 
 | Device | How |
 | --- | --- |
@@ -78,7 +103,7 @@ npm run build
 
 Then open `dist/rivermere-gp.html` in a browser.
 
-While changing the code, `npm run dev` serves the game at http://localhost:5188 and rebuilds it every time the page is reloaded.
+While changing the code, `npm run dev` serves the game at http://localhost:5188 and rebuilds it every time the page is reloaded. `node site/build.mjs --serve` shows the website with the game under `/play/` at http://localhost:5190.
 
 ### Mac app
 
@@ -87,6 +112,20 @@ npm run app
 ```
 
 This makes `Rivermere GP.app` for Apple silicon and Intel Macs with macOS 14 or newer. It needs Apple's command line tools (`xcode-select --install`). The app is signed only for the Mac it was built on, so another Mac will ask before opening it.
+
+`npm run dmg` packs it into `dist/Rivermere-GP.dmg`.
+
+### Windows app
+
+```bash
+npm run windows
+```
+
+This makes `dist/Rivermere-GP-Setup.exe`. It needs Windows, the [.NET SDK](https://dotnet.microsoft.com/download) and [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 or newer. The app is one small window around WebView2, the web engine that Windows already has, and `win/try.ps1` tries the installer out on a computer that nobody plays on.
+
+### A new version
+
+A tag such as `v1.1.0` builds both downloads, tests them on Windows and on a Mac, and puts them on the releases page. The links above always lead to the newest one.
 
 ## Controls
 
@@ -129,7 +168,7 @@ Runs the driving, rivals, race rules, career, garage, sound, music and scenery c
 | `challenge.js`, `photo.js`, `keys.js` | Challenge links, photo mode and your own keys |
 | `shell.js`, `touch.js`, `install.js` | Phones: lying on their side, thumbs, and installing the game |
 
-`web` holds what a web server needs for installing the game, `mac` the Mac app and `test` the tests.
+`site` is the website, `web` holds what a web server needs for installing the game, `mac` the Mac app, `win` the Windows app and `test` the tests.
 
 ## Credits
 
