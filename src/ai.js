@@ -58,8 +58,8 @@ export function stepRail(c, dt, race) {
         // too close to cut across the car in front: stay on the side we are already on, or wait
         const mine = Math.sign(c.d - o.d); if (gap < 9 + Math.max(0, c.v - ov) * 0.9 && side > 0.7 && mine !== c.side) c.side = (mine > 0 ? okR : okL) ? mine : 0;
         // no way past on this side after a while: try the other one
-        if (c.passing !== o.id) c.passT = 0; else if (c.passT > 3.4 - push && gap > 8 && c.side && (c.last || c.side) === c.side && (c.side > 0 ? okL : okR)) { c.side = -c.side; c.passT = 0; }
-        c.last = c.side; c.passing = o.id; c.think = o.loose ? 0.3 : 1.7 - 0.8 * push;
+        if (c.passing !== o.id) c.passT = 0; else if (c.passT > 3.4 - push && gap > 8 && c.side && (c.passedOn || c.side) === c.side && (c.side > 0 ? okL : okR)) { c.side = -c.side; c.passT = 0; }
+        c.passedOn = c.side; c.passing = o.id; c.think = o.loose ? 0.3 : 1.7 - 0.8 * push;
       }
       c.passT = (c.passT || 0) + dt;
       const tgt = clamp(o.d + c.side * (2.8 + wide), -HALF + 1, HALF - 1), closing = Math.max(0, c.v - ov);

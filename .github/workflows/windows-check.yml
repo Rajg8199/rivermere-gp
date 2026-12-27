@@ -16,7 +16,8 @@ jobs:
           - { name: chrome-warp, browser: chrome, flags: '--use-angle=d3d11-warp,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
           - { name: edge-direct3d, browser: edge, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
           - { name: chrome-as-it-is, browser: chrome, flags: '' }
-          - { name: chrome-before, browser: chrome, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox', version: b3a41e4 } # the version before the freeze was fixed, to compare
+          - { name: firefox, browser: firefox, flags: '' }
+          - { name: firefox-in-a-window, browser: firefox, flags: '', window: '1' }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -33,7 +34,7 @@ jobs:
         run: Get-CimInstance Win32_VideoController | Format-List Name, DriverVersion, VideoModeDescription
       - name: A first visit
         shell: bash
-        run: node test/browser.mjs dist browser=${{ matrix.browser }} "flags=${{ matrix.flags }}" size=960x540 race=8 rounds=6 every=10 limit=900 shot=visit-${{ matrix.name }}.jpg
+        run: node test/browser.mjs dist browser=${{ matrix.browser }} "flags=${{ matrix.flags }}" "window=${{ matrix.window }}" size=960x540 race=8 rounds=6 every=10 limit=900 shot=visit-${{ matrix.name }}.jpg
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'visit-${{ matrix.name }}', path: visit-*.jpg, if-no-files-found: ignore }
