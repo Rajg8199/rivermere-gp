@@ -45,11 +45,11 @@ export class View {
     this.warmth = new Warm(r); this.stepped = new Set(); this.quality('high'); addEventListener('resize', () => this.size());
   }
   // the first sky: its programs are made ready before it is drawn
-  async open(time, sky, tell) { const w = this.warmth, A = this.atm; for (const o of A.parts) w.ask(o, null, A.flat, A.rt); await w.wait(tell); this.setLook(time, sky); }
+  async open(time, sky, tell) { const w = this.warmth, A = this.atm; for (const o of A.parts) { w.ask(o, null, A.flat, A.rt); await w.settle(); } await w.wait(tell); this.setLook(time, sky); }
   // garage (hall) or circuit: makes everything ready that is new in it, see warm.js. front: puts the loading screen in front; only called when there is something to wait for. tell: how far it is, from 0 to 1
   async warm(hall, front = () => {}, tell = () => {}) {
-    if (!hall) this.stock(); const w = this.warmth, to = this.comp.renderTarget2, S = hall ? [this.bay.scene, this.bay.tyreStage().s] : [this.scene]; for (const p of [this.finish, ...(hall ? [] : [this.grab, this.showery ? this.mist : this.haze])]) this.askFor(p);
-    for (const s of S) await w.askAll(s, this.cam, to, k => { front(); tell(0.2 * k); }); const news = S.map(s => [s, w.unseen(s)]); if (!w.left && !news.some(q => q[1].length)) return false; await front(); await w.wait(k => tell(0.2 + 0.6 * k)); for (const [s, l] of news) await w.reveal(l, s, this.cam, to, k => tell(0.8 + 0.2 * k)); return true;
+    if (!hall) this.stock(); const w = this.warmth, to = this.comp.renderTarget2, S = hall ? [this.bay.scene, this.bay.tyreStage().s] : [this.scene], part = w.beside ? 0.2 : 0.8; for (const p of [this.finish, ...(hall ? [] : [this.grab, this.showery ? this.mist : this.haze])]) for (const q of p.parts) { this.askFor({ parts: [q] }); await w.settle(front); }
+    for (const s of S) await w.askAll(s, this.cam, to, k => { front(); tell(part * k); }); const news = S.map(s => [s, w.unseen(s)]); if (!w.left && !news.some(q => q[1].length)) return false; await front(); await w.wait(k => tell(part + (0.8 - part) * k)); for (const [s, l] of news) await w.reveal(l, s, this.cam, to, k => tell(0.8 + 0.2 * k)); return true;
   }
   askFor(pass) { for (const [o, last] of pass.parts) { const k = o.material.uuid + last; if (!this.stepped.has(k)) { this.stepped.add(k); this.warmth.ask(o, null, this.cam, last ? null : this.comp.renderTarget2); } } }
   // for a step that is only rarely wanted: asks for it now, and is true as soon as it can be used without waiting

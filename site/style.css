@@ -1,7 +1,7 @@
 /* Rivermere GP, the website. The look is the game's own: near-black, paper white, and one red that marks what is chosen.
    Words stand on title plates, as in a race broadcast: they come in from the left edge of the screen and end with the cut of the chequered flag */
 @font-face { font-family: "Archivo"; src: url(fonts/archivo-italic.woff2) format("woff2"); font-style: italic; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
-@font-face { font-family: "Archivo"; src: url(fonts/archivo.woff2) format("woff2"); font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "Archivo"; src: url(fonts/archivo-normal.woff2) format("woff2"); font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 :root {
   color-scheme: dark;

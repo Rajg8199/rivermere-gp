@@ -14,7 +14,8 @@ const look = (r, o, cam, sun, g, m) => { m.needsUpdate = true; };
 
 export class Warm {
   constructor(r) { this.r = r; this.asked = new WeakMap(); this.used = new WeakSet(); this.shown = new WeakSet(); this.shades = new Set(); }
-  // can the browser make programs beside the page and say when they are ready? Otherwise each one is waited for by itself, with a breath after it
+  // can the browser make programs beside the page and say when they are ready? Firefox cannot: there the first question about any program waits for all that have been asked for.
+  // So each one is asked for and waited for by itself, with a breath before it, see settle
   get beside() { return this.r.extensions.has('KHR_parallel_shader_compile'); }
   get lost() { return this.r.getContext().isContextLost(); }
   get left() { let n = 0; for (const p of this.r.info.programs) if (!p.isReady()) n++; return n; }
@@ -26,7 +27,9 @@ export class Warm {
     o.traverse(q => { if (!drawn(q) || !q.material) return; for (const m of skins(q)) { if (!this.asked.has(m)) this.asked.set(m, new Set()); this.asked.get(m).add(kind(q)); } });
   }
   // asks for everything new in a scene, a little at a time
-  async askAll(scene, cam, to, tell = () => {}) { const list = this.fresh(scene); let t = now(), n = 0; for (const o of list) { this.ask(o, scene, cam, to); n++; if (now() - t > SLICE) { tell(n / list.length); await breathe(); t = now(); } } }
+  async askAll(scene, cam, to, tell = () => {}) { const list = this.fresh(scene); let t = now(), n = 0; for (const o of list) { if (this.lost) return; this.ask(o, scene, cam, to); n++; if (!this.beside) { tell(n / list.length); await this.settle(); } else if (now() - t > SLICE) { tell(n / list.length); await breathe(); t = now(); } } }
+  // where programs are not made beside the page: waits for those that have just been asked for, so that the next ones do not queue up behind them. first: before anything stands still
+  async settle(first = () => {}) { if (this.beside) return; for (const p of [...this.r.info.programs]) if (!this.used.has(p)) { this.used.add(p); first(); await breathe(); if (this.lost) return; p.getUniforms(); } }
   // one thing for each program that the chip has not drawn with yet, those for shadows included
   unseen(scene) { const l = [], seen = new Set(), dark = new Set(this.shades); scene.traverse(o => { if (!drawn(o) || !o.material) return; for (const m of skins(o)) { const s = shade(o, m); if (o.castShadow && !dark.has(s)) { dark.add(s); if (l.at(-1) !== o) l.push(o); } const all = [...(this.r.properties.get(m).programs?.values() || [])], k = all.map(p => p.id).join('+') + ' ' + kind(o); if (seen.has(k)) continue; seen.add(k); if (all.some(p => !this.shown.has(p)) && l.at(-1) !== o) l.push(o); } }); return l; }
   // waits for all programs that have been asked for, and gives each its first use
