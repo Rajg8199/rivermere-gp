@@ -58,7 +58,7 @@
 <section class="titles" id="top">
   <div class="reel">
     <picture>
-      <source media="(max-width: 45rem) and (orientation: portrait)" srcset="media/hero-tall.webp" width="1080" height="1920">
+      <source media="(max-width: 45rem) and (orientation: portrait)" srcset="media/hero-tall.webp" width="1080" height="1440">
       <img src="media/hero.webp" width="1920" height="1080" alt="Formula cars side by side at Rivermere" fetchpriority="high">
     </picture>
   </div>
@@ -74,12 +74,12 @@
   <button class="hold" type="button" hidden>Pause the film</button>
 </section>
 
-<section class="film">
+<section class="film" id="film">
   <div class="head">
     <h2>Every frame is the game</h2>
     <p>Recorded from the game itself, engine sound included.</p>
   </div>
-  <div class="screen" id="film">
+  <div class="screen">
     <video controls playsinline preload="none" poster="media/teaser.webp" width="1920" height="1080" aria-label="Film of the game">
       <source src="media/teaser.mp4" type="video/mp4">
     </video>
@@ -218,27 +218,17 @@
     <ol class="tower" hidden></ol>
   </div>
   <ul class="ways">
-    <li data-way="windows"><h3>Windows</h3><p>Windows 10 or 11 <span class="size"></span></p>
-      <a class="btn ready" href="https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP-Setup.exe">Download<span class="vh"> for Windows</span></a><span class="soon">Coming in a few days</span></li>
-    <li data-way="mac"><h3>Mac</h3><p>macOS 14 or newer, Apple silicon or Intel <span class="size"></span></p>
-      <a class="btn ready" href="https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP.dmg">Download<span class="vh"> for Mac</span></a><span class="soon">Coming in a few days</span></li>
+    <li data-way="windows"><h3>Windows</h3><p>Windows 10 or 11, 64 bit <b>5&nbsp;MB</b></p>
+      <a class="btn ready" href="https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP-Setup.exe">Download<span class="vh"> for Windows</span></a><span class="soon">Coming in a few days</span>
+      <p class="once">On the first start Windows asks once, because the app has no paid certificate. Choose <b>More info</b>, then <b>Run anyway</b>.</p></li>
+    <li data-way="mac"><h3>Mac</h3><p>macOS 14 or newer, Apple silicon or Intel <b>3.7&nbsp;MB</b></p>
+      <a class="btn ready" href="https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP.dmg">Download<span class="vh"> for Mac</span></a><span class="soon">Coming in a few days</span>
+      <p class="once">On the first start macOS asks once, because the app has no paid certificate. Close the message, then choose <b>Open Anyway</b> in System Settings, Privacy&nbsp;&amp; Security.</p></li>
     <li data-way="browser"><h3>Browser</h3><p>Chrome, Edge, Safari or Firefox, nothing to install</p>
       <a class="btn" href="play/">Play now<span class="vh"> in the browser</span></a></li>
-    <li data-way="phone"><h3>Phone</h3><p>iPhone, iPad or Android, held sideways. Add it to your home screen and it opens like an app.</p>
+    <li data-way="phone"><h3>Phone</h3><p>iPhone, iPad or Android, held sideways. On the home screen it opens like an app.</p>
       <a class="btn" href="play/">Play now<span class="vh"> on a phone</span></a></li>
   </ul>
-  <div class="first">
-    <h3>The first start asks once</h3>
-    <p>The apps carry no paid certificate yet, so your computer wants to be sure.</p>
-    <div>
-      <h4>Windows</h4>
-      <ol><li>Open the file you downloaded.</li><li>Choose <b>More info</b>, then <b>Run anyway</b>.</li></ol>
-    </div>
-    <div>
-      <h4>Mac</h4>
-      <ol><li>Move the game to Applications, open it, and close the message.</li><li>In <b>System Settings</b>, open <b>Privacy &amp; Security</b> and choose <b>Open Anyway</b>.</li></ol>
-    </div>
-  </div>
 </section>
 </main>
 

@@ -13,9 +13,9 @@ addEventListener('hashchange', () => { if (/[#&]c=/.test(location.hash)) locatio
 // ---- the visitor's own system comes first
 const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.userAgentData?.platform || navigator.platform || '', a = navigator.userAgent; return /android|iphone|ipad|ipod/i.test(a) || (/mac/i.test(p) && navigator.maxTouchPoints > 1) ? 'phone' : /win/i.test(p) ? 'windows' : /mac/i.test(p) ? 'mac' : 'browser'; })();
 {
-  const own = $(`[data-way=${os}]`), play = $('[data-act=play]'), get = $('[data-act=get]'), app = ready && (os === 'windows' || os === 'mac');
-  if (own) { own.parentElement.prepend(own); $('a.btn:not([hidden])', own)?.classList.toggle('go', app || os === 'phone' || os === 'browser'); }
-  if (app) { get.href = $('a.ready', own).href; get.textContent = os === 'mac' ? 'Download for Mac' : 'Download for Windows'; get.classList.add('go'); play.classList.remove('go'); play.before(get); } else if (!app && os !== 'phone' && os !== 'browser') $('[data-way=browser] a')?.classList.add('go');
+  // until the apps can be downloaded, playing in the browser is what a computer can do right away: it goes first, and the visitor's own system second
+  const mine = $(`[data-way=${os}]`), own = ready || os === 'phone' ? mine : $('[data-way=browser]'), play = $('[data-act=play]'), get = $('[data-act=get]'), a = $('a.btn', own); mine.parentElement.prepend(mine); own.parentElement.prepend(own); own.classList.add('own'); a.classList.add('go');
+  if (ready && (os === 'windows' || os === 'mac')) { get.href = a.href; get.textContent = os === 'mac' ? 'Download for Mac' : 'Download for Windows'; get.classList.add('go'); play.classList.remove('go'); play.before(get); }
   if (os === 'phone') { play.textContent = 'Play now'; get.textContent = 'Watch the film'; get.href = '#film'; } // the downloads are for computers
 }
 
@@ -43,7 +43,7 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
 {
   const N = 48, car = $('.car'), spin = $('.spin'), first = $('img', spin), cv = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }), g = cv.getContext('2d', { alpha: false }), pics = Array(N).fill(null), parts = all('.parts li'), turn = $('.turn');
   // from where each part can be seen, in degrees round the car, as [middle, how far to either side]: 0 is the nose, 180 the rear wing
-  const SEEN = [[[0, 100]], [[0, 115]], [[0, 135]], [[0, 130]], [[0, 65]], [[90, 65], [270, 65]], [[180, 140]], [[180, 125]], [[180, 40]], [[180, 32]], [[0, 180]], [[0, 180]]], FROM = 0, WAY = 1;
+  const SEEN = [[[0, 100]], [[0, 115]], [[0, 135]], [[0, 130]], [[0, 65]], [[90, 65], [270, 65]], [[180, 140]], [[180, 125]], [[180, 40]], [[180, 32]], [[0, 180]], [[0, 180]]], FROM = 30, WAY = -1;
   // the pictures begin with the nose turned a little to one side, and the car turns the other way round than the angles are counted
   let base = 0, hand = 0, speed = 0, shown = -1, at = 0, on = false, grip = null;
   const near = f => { for (let d = 0; d < N / 2; d++) for (const k of [f + d, f - d]) { const i = ((k % N) + N) % N; if (pics[i]) return i; } return -1; };
@@ -100,4 +100,4 @@ for (const d of all('.places details')) {
 if (!still.matches) for (const p of all('.pin h2, .pin > p, .parts, .turn, .skies .third > *')) { p.classList.add('late'); const o = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) { o.disconnect(); p.classList.add('in'); } }, { rootMargin: '0px 0px -12% 0px' }); o.observe(p); }
 
 // ---- where the reader is
-{ const links = all('.bar nav a'), o = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) for (const a of links) if (a.hash) a.hash === '#' + e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }, { rootMargin: '-45% 0px -50% 0px' }); for (const a of links) if (a.hash) o.observe($(a.hash)); }
+{ const links = all('.bar nav a').filter(a => a.hash), o = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) for (const a of links) a.hash === '#' + e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }, { rootMargin: '-45% 0px -50% 0px' }); for (const s of all('main > section')) o.observe(s); }
