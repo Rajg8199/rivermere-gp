@@ -74,7 +74,7 @@ h2 + p { max-width: 38ch; color: var(--mute); text-wrap: pretty; }
 html:not(.js) .lap { display: none; }
 
 /* 1. the titles */
-.titles { position: relative; display: flex; align-items: flex-end; min-height: max(35rem, 100svh); padding-bottom: var(--space-foot); }
+.titles { position: relative; display: flex; align-items: flex-end; min-height: max(24rem, 100svh); padding-bottom: var(--space-foot); }
 .reel, .reel :is(img, video), .sky, .sky img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .reel :is(img, video), .sky img { object-fit: cover; }
 .reel video { opacity: 0; transition: opacity .6s linear; }
@@ -149,7 +149,7 @@ html:not(.js) .lap { display: none; }
 .view p + p { margin-top: var(--space-xs); color: var(--mute); }
 
 /* 5. one corner, five skies */
-.skies { position: relative; display: flex; align-items: flex-end; min-height: max(38rem, 100svh); padding-bottom: var(--space-foot); isolation: isolate; }
+.skies { position: relative; display: flex; align-items: flex-end; min-height: max(24rem, 100svh); padding-bottom: var(--space-foot); isolation: isolate; }
 .sky { z-index: -1; background: var(--raise); overflow: clip; }
 .sky img { opacity: 0; }
 [data-now=day] [data-sky=day], [data-now=sunset] [data-sky=sunset], [data-now=night] [data-sky=night], [data-now=rain] [data-sky=rain], [data-now=snow] [data-sky=snow] { opacity: 1; }
@@ -258,27 +258,22 @@ footer a:hover { text-decoration-thickness: 2px; }
   .finish { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); }
 }
 @media (max-width: 60rem) {
-  .pin { min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--space-md); padding-top: 3.75rem; }
+  .pin { height: auto; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; gap: var(--space-md); padding-block: 3.75rem var(--space-md); }
   .pin h2, .pin > p, .parts, .turn, .spin { position: relative; inset: auto; }
   .pin h2 { white-space: normal; padding: 0 var(--edge); }
   .pin > p { max-width: none; padding: 0 var(--edge); order: 2; }
   .turn { order: 1; }
   .parts { order: 3; }
-  .spin { flex: none; width: 100%; height: auto; aspect-ratio: 4 / 3; }
+  .spin { flex: none; width: 100%; height: auto; max-height: calc(100svh - 3.75rem); aspect-ratio: 4 / 3; } /* never taller than what can be seen, also on a phone held sideways */
   .parts { width: 100%; display: flex; flex-wrap: wrap; gap: 0 var(--space-md); padding: 0 var(--edge); font-size: 1rem; }
   .pin h2::before, .pin > p::before, .parts::before { content: none; }
   .turn { padding-left: calc(var(--edge) - .8rem); }
   .car { margin-top: 0; }
   .js .car { height: 250svh; }
   .sound { min-height: 0; }
-  .seat { flex: none; min-height: 0; aspect-ratio: 3 / 2; }
+  .seat { flex: none; min-height: 0; max-height: 80svh; aspect-ratio: 3 / 2; }
 }
 @media (max-width: 45rem) {
-  :root { --text-title: clamp(1.95rem, 9.700vw, 4rem); --text-head: clamp(1.75rem, 8.200vw, 3.4rem); }
-  .titles h1 span { font-stretch: 108%; }
-  .titles .third > p { max-width: 21.5rem; }
-  .titles .acts { width: 100%; flex-direction: column; align-items: stretch; padding-right: calc(var(--edge) + .45rem); }
-  .titles .acts::before { right: -60vw; }
   .bar nav a[href="#download"] { display: none; }
   .bar { background: var(--ground); }
   .bar nav { padding-left: 1.25rem; }
@@ -310,7 +305,15 @@ footer a:hover { text-decoration-thickness: 2px; }
 }
 /* upright phones and tablets: the picture ends behind the headline, so that the cars stay above the words */
 @media (max-width: 64rem) and (orientation: portrait) { .reel, .sky { height: calc(100% - 17rem); } .sky img { object-position: 72% 50%; } .hold { bottom: auto; top: 4.75rem; } }
-@media (max-width: 21.500rem) { .lap svg { display: none; } }
+@media (max-width: 45rem) and (orientation: portrait) {
+  :root { --text-title: clamp(1.95rem, 9.700vw, 4rem); --text-head: clamp(1.75rem, 8.200vw, 3.4rem); }
+  .titles h1 span { font-stretch: 108%; }
+  .titles .third > p { max-width: 21.5rem; }
+  .titles .acts { width: 100%; flex-direction: column; align-items: stretch; padding-right: calc(var(--edge) + .45rem); }
+  .titles .acts::before { right: -60vw; }
+  .titles .btn { padding-inline: var(--space-md); }
+}
+@media (max-width: 21.500rem) { .lap svg { display: none; } .ways li:not(.own) h3 { font-size: 1.125rem; } }
 /* high contrast settings remove the grounds, so what can be pressed gets a line */
 @media (forced-colors: active) { .btn, .skies label { outline: 1px solid ButtonText; } .skies :checked + span { text-decoration: underline; } }
 @media (prefers-reduced-motion: reduce) {
