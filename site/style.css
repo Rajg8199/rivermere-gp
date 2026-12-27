@@ -6,7 +6,7 @@
 :root {
   color-scheme: dark;
   --ground: #07080a; --raise: #15171b; --raise-2: #22252b; --line: #2b2f36; --dim: #7c848d; --mute: #aeb4bb; --text: #f5f5f3;
-  --signal: #e3121b; --signal-hi: #f7262f; --on-signal: #fffaf7; --none: transparent;
+  --signal: #e3121b; --signal-hi: #f7262f; --on-signal: #fffaf7;
   --face: "Archivo", system-ui, sans-serif;
   --space-2xs: .25rem; --space-xs: .5rem; --space-sm: .75rem; --space-md: 1rem; --space-lg: 1.5rem; --space-xl: 2.5rem; --space-2xl: 4rem; --space-3xl: 6rem; --space-links: clamp(1rem, 2vw, 2rem); --space-columns: clamp(2rem, 5vw, 5rem); --space-foot: clamp(1.5rem, 6svh, 4rem); --space-section: clamp(5.5rem, 8.400vw, 8rem);
   --gutter: clamp(1.25rem, 4vw, 4rem); --edge: max(var(--gutter), calc((100cqw - 90rem) / 2)); /* where the text begins: the gutter, or the middle 90rem of a wide screen */
@@ -37,7 +37,6 @@ svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: 
 h1, h2, h3, .clock b, .voice .n { font-style: italic; font-weight: 880; font-stretch: 120%; text-transform: uppercase; letter-spacing: -.02em; line-height: 1; overflow-wrap: break-word; min-width: 0; }
 h2 { font-size: var(--text-head); text-wrap: balance; }
 h2 + p { max-width: 38ch; color: var(--mute); text-wrap: pretty; }
-br { display: inline; }
 
 /* a plate: ink that comes in from the edge of the screen and ends with the cut */
 .mark, .bar nav, .titles h1 span, .titles .third > p, .titles .acts, .lights, .skies h2, .skies .third > p, .skies fieldset, .pin h2, .pin > p, .parts, .turn, .sound h2, .hold { position: relative; isolation: isolate; width: fit-content; max-width: 100%; }
@@ -104,9 +103,9 @@ html:not(.js) .lap { display: none; }
 /* 2. the film */
 .film { padding-top: var(--space-section); }
 /* on a wide screen a link to the film shows the film alone and as large as it goes, on a tall one it begins with its headline. Never half a headline under the bar */
-@media (min-aspect-ratio: 27/20) { .film { scroll-margin-top: calc(clamp(0px, (100svh - 56.250cqw) / 2, 2.5rem) - var(--space-section) - var(--text-head) - var(--space-xl)); } }
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-md) var(--space-2xl); padding-inline: var(--edge); margin-bottom: var(--space-xl); }
-.head p { padding-bottom: .3em; }
+@media (min-aspect-ratio: 13/10) { .film { scroll-margin-top: calc(clamp(0px, (100svh - 56.250cqw) / 2, 2.5rem) - var(--space-section) - var(--text-head) - var(--space-sm) - 1.5 * var(--text-body) - var(--space-xl)); } }
+.head { padding-inline: var(--edge); margin-bottom: var(--space-xl); }
+.head p { max-width: none; margin-top: var(--space-sm); }
 .screen { position: relative; aspect-ratio: 16 / 9; max-height: 100svh; margin-inline: auto; background: var(--ground); }
 .screen video { width: 100%; height: 100%; object-fit: contain; background: var(--raise); }
 .screen .btn { position: absolute; left: calc(var(--edge) + .6rem); bottom: clamp(1.5rem, 7%, 4rem); min-height: 4.25rem; padding: 0 2.5rem 0 2rem; font-size: clamp(1.1875rem, 1.8vw, 1.5rem); }
@@ -194,7 +193,7 @@ html:not(.js) .voice .btn { display: none; }
 /* 7. a season */
 .season { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: var(--space-columns); align-items: stretch; margin-top: var(--space-section); }
 .season figure { position: relative; min-height: 34rem; overflow: clip; transform: skewX(var(--cut)); transform-origin: 100% 0; }
-.season figure img { position: absolute; inset: 0 0 0 auto; width: 145%; max-width: none; height: 100%; object-fit: cover; object-position: 14% 50%; transform: skewX(calc(-1 * var(--cut))); transform-origin: 100% 0; }
+.season figure img { position: absolute; inset: 0 0 0 auto; width: 145%; max-width: none; height: 100%; object-fit: cover; object-position: 30% 50%; transform: skewX(calc(-1 * var(--cut))); transform-origin: 100% 0; }
 .season > div { padding-block: var(--space-3xl) var(--space-2xl); padding-right: var(--edge); }
 .season h2 + p { margin-top: var(--space-lg); }
 .season ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: 0 var(--space-xl); margin-block: var(--space-xl) var(--space-lg); }
@@ -206,7 +205,7 @@ html:not(.js) .voice .btn { display: none; }
 .else { max-width: 52ch; color: var(--mute); }
 
 /* 8. the line */
-.finish { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3xl) var(--space-columns); padding: var(--space-section) var(--edge) var(--space-3xl); }
+.finish { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: start; gap: var(--space-3xl) var(--space-columns); min-height: calc(100svh - 7.5rem); padding: var(--space-section) var(--edge) var(--space-3xl); }
 .finish h2 { font-size: min(var(--text-head), 4.5rem); }
 .clock { margin-top: var(--space-2xl); color: var(--mute); }
 .clock b { display: block; color: var(--text); font-size: clamp(3.75rem, 8.400vw, 8.500rem); white-space: nowrap; font-stretch: 100%; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -228,7 +227,7 @@ html:not(.js) .voice .btn { display: none; }
 .ways p { color: var(--mute); text-wrap: pretty; }
 .ways p b { font-weight: 700; color: var(--text); white-space: nowrap; }
 .once { grid-column: 2 / -1; margin-top: var(--space-xs); }
-.ways li:not(.own) img { display: none; }
+.ways li:not(.own) img, .js .ways li:not(.own) .more { display: none; }
 .own img { grid-column: 1 / -1; width: 100%; height: auto; margin-bottom: var(--space-md); }
 .ways li:not(.own) .btn { padding-inline: 1.5rem; }
 .soon { font-weight: 650; text-align: right; }
@@ -245,7 +244,7 @@ footer > div { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; a
 footer .mark { padding: 0; color: var(--text); display: flex; align-items: center; }
 footer .mark::before { content: none; }
 footer p { max-width: 62ch; text-wrap: pretty; }
-footer a { color: var(--text); text-underline-offset: .3em; text-decoration-thickness: 1px; white-space: nowrap; }
+footer a { padding-block: var(--space-2xs); color: var(--text); text-underline-offset: .3em; text-decoration-thickness: 1px; white-space: nowrap; }
 footer a:hover { text-decoration-thickness: 2px; }
 
 @media (max-width: 64rem) {
@@ -281,6 +280,7 @@ footer a:hover { text-decoration-thickness: 2px; }
   .titles .acts { width: 100%; flex-direction: column; align-items: stretch; padding-right: calc(var(--edge) + .45rem); }
   .titles .acts::before { right: -60vw; }
   .bar nav a[href="#download"] { display: none; }
+  .bar { background: var(--ground); }
   .bar nav { padding-left: 1.25rem; }
   .bar .mark { gap: var(--space-xs); padding-right: var(--space-md); font-size: clamp(.9375rem, 4.400vw, 1.125rem); }
   .bar .mark svg { width: 1.75rem; height: 1rem; }
@@ -288,6 +288,7 @@ footer a:hover { text-decoration-thickness: 2px; }
   .lap svg { width: 3.25rem; height: 1.5rem; }
   h2 { font-stretch: 110%; }
   .places { padding-top: var(--space-2xl); scroll-margin-top: var(--space-lg); }
+  .seat { aspect-ratio: 5 / 4; }
   .places summary { grid-template-columns: minmax(0, 1fr) 4.5rem; gap: var(--space-md); }
   .places summary svg { width: 4.5rem; }
   .places summary span { display: none; }
@@ -310,6 +311,8 @@ footer a:hover { text-decoration-thickness: 2px; }
 /* upright phones and tablets: the picture ends behind the headline, so that the cars stay above the words */
 @media (max-width: 64rem) and (orientation: portrait) { .reel, .sky { height: calc(100% - 17rem); } .sky img { object-position: 72% 50%; } .hold { bottom: auto; top: 4.75rem; } }
 @media (max-width: 21.500rem) { .lap svg { display: none; } }
+/* high contrast settings remove the grounds, so what can be pressed gets a line */
+@media (forced-colors: active) { .btn, .skies label { outline: 1px solid ButtonText; } .skies :checked + span { text-decoration: underline; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }

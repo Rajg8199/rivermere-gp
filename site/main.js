@@ -34,8 +34,8 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
 {
   const v = $('.screen video'), b = $('.screen .btn'), src = $('source', v), start = () => { v.controls = true; b.hidden = true; v.play().catch(() => {}); v.focus({ preventScroll: true }); };
   v.controls = false; b.hidden = false; b.onclick = start; v.onclick = () => { if (!v.controls) start(); };
-  // without the film its poster stays, as a picture
-  src.addEventListener('error', () => { b.hidden = true; v.controls = false; v.onclick = null; v.setAttribute('aria-label', 'A picture from the game'); });
+  // without the film its poster stays, as a picture, and without that one the picture of the titles
+  src.addEventListener('error', () => { b.hidden = true; v.controls = false; v.onclick = null; v.setAttribute('aria-label', 'A picture from the game'); const p = new Image(); p.onerror = () => { v.poster = 'media/hero.webp'; }; p.src = v.poster; });
   before(v, 1, () => { v.preload = 'metadata'; }); visible(v, s => { if (!s && !v.paused && !document.fullscreenElement && !document.pictureInPictureElement) v.pause(); }, 0.05);
 }
 
@@ -51,7 +51,7 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
   const loop = () => { if (!on) return; hand += speed; speed *= 0.94; if (Math.abs(speed) < 0.002) speed = 0; at += (base + hand - at) * 0.16; if (Math.abs(base + hand - at) < 0.02) at = base + hand; draw(); requestAnimationFrame(loop); };
   const scrolled = () => { const r = car.getBoundingClientRect(), way = r.height - innerHeight; base = way > 40 ? clamp(-r.top / way, 0, 1) * N * 0.92 : 0; };
   const load = i => new Promise(done => { const p = new Image(); p.onload = () => p.decode().catch(() => {}).then(() => { pics[i] = p; if (on) draw(); done(true); }); p.onerror = () => done(false); p.src = `media/spin/${String(i).padStart(2, '0')}.webp`; });
-  before(car, 1.2, async () => {
+  before(car, 0.5, async () => {
     if (!await load(0)) { parts.forEach(p => p.classList.add('on')); first.src = 'media/shots/garage.webp'; first.style.visibility = ''; car.style.height = 'auto'; return; }
     spin.append(cv); draw(); turn.hidden = false; const order = []; for (const s of [8, 4, 2, 1]) for (let i = 0; i < N; i += s) if (i && !order.includes(i)) order.push(i); if (frugal) order.length = 12; for (let i = 0; i < order.length; i += 4) await Promise.all(order.slice(i, i + 4).map(load));
   });
