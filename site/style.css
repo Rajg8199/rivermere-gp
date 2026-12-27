@@ -40,8 +40,8 @@ h2 + p { max-width: 38ch; color: var(--mute); text-wrap: pretty; }
 br { display: inline; }
 
 /* a plate: ink that comes in from the edge of the screen and ends with the cut */
-.mark, .bar nav, .titles h1 span, .titles .third > p, .titles .acts, .lights, .skies h2, .skies .third > p, .skies fieldset, .pin h2, .pin > p, .parts, .turn, .hold { position: relative; isolation: isolate; width: fit-content; max-width: 100%; }
-.mark::before, .bar nav::before, .titles h1 span::before, .titles .third > p::before, .titles .acts::before, .lights::before, .skies h2::before, .skies .third > p::before, .skies fieldset::before, .pin h2::before, .pin > p::before, .parts::before, .turn::before, .hold::before { content: ""; position: absolute; inset: 0 0 -1px -60vw; z-index: -1; background: var(--ground); transform: skewX(var(--cut)); transform-origin: 100% 100%; }
+.mark, .bar nav, .titles h1 span, .titles .third > p, .titles .acts, .lights, .skies h2, .skies .third > p, .skies fieldset, .pin h2, .pin > p, .parts, .turn, .sound h2, .hold { position: relative; isolation: isolate; width: fit-content; max-width: 100%; }
+.mark::before, .bar nav::before, .titles h1 span::before, .titles .third > p::before, .titles .acts::before, .lights::before, .skies h2::before, .skies .third > p::before, .skies fieldset::before, .pin h2::before, .pin > p::before, .parts::before, .turn::before, .sound h2::before, .hold::before { content: ""; position: absolute; inset: 0 0 -1px -60vw; z-index: -1; background: var(--ground); transform: skewX(var(--cut)); transform-origin: 100% 100%; }
 .bar nav::before, .parts::before, .hold::before { inset: 0 -60vw -1px 0; transform-origin: 0 100%; }
 
 /* what can be pressed */
@@ -168,8 +168,12 @@ html:not(.js) .skies:has([value=day]:checked) .sky [data-sky=day], html:not(.js)
 .skies input:checked + span::before { background: var(--signal); }
 .skies input:focus-visible + span::before { outline: 3px solid var(--text); outline-offset: 3px; }
 
-/* 6. the engines: each number fills as it sings */
-.sound { padding-top: var(--space-section); }
+/* 6. the engines, from the driver's seat: each number fills as it sings */
+.sound { display: flex; flex-direction: column; min-height: 100svh; margin-top: var(--space-section); }
+.seat { position: relative; flex: 1; min-height: max(20rem, 32cqw); }
+.seat img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 44%; }
+.sound h2 { margin-top: -1.320em; padding: .32em 1.1em 0 var(--edge); }
+.sound h2 + p { max-width: none; padding: var(--space-sm) var(--edge) var(--space-lg); }
 .voices { display: grid; grid-template-columns: 27fr 27fr 36fr; gap: var(--space-xl) var(--space-xl); padding-inline: var(--edge); }
 .voice button { position: relative; display: block; text-align: left; }
 .voice .n { display: block; margin-left: -.085em; font-size: clamp(5rem, 15.400vw, 16rem); font-stretch: 112%; letter-spacing: -.045em; line-height: .92; white-space: nowrap; transition: color .2s linear; }
@@ -190,7 +194,7 @@ html:not(.js) .voice .btn { display: none; }
 /* 7. a season */
 .season { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: var(--space-columns); align-items: stretch; margin-top: var(--space-section); }
 .season figure { position: relative; min-height: 34rem; overflow: clip; transform: skewX(var(--cut)); transform-origin: 100% 0; }
-.season figure img { position: absolute; inset: 0 0 0 auto; width: 145%; max-width: none; height: 100%; object-fit: cover; transform: skewX(calc(-1 * var(--cut))); transform-origin: 100% 0; }
+.season figure img { position: absolute; inset: 0 0 0 auto; width: 145%; max-width: none; height: 100%; object-fit: cover; object-position: 14% 50%; transform: skewX(calc(-1 * var(--cut))); transform-origin: 100% 0; }
 .season > div { padding-block: var(--space-3xl) var(--space-2xl); padding-right: var(--edge); }
 .season h2 + p { margin-top: var(--space-lg); }
 .season ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: 0 var(--space-xl); margin-block: var(--space-xl) var(--space-lg); }
@@ -203,9 +207,11 @@ html:not(.js) .voice .btn { display: none; }
 
 /* 8. the line */
 .finish { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3xl) var(--space-columns); padding: var(--space-section) var(--edge) var(--space-3xl); }
+.finish h2 { font-size: min(var(--text-head), 4.5rem); }
 .clock { margin-top: var(--space-2xl); color: var(--mute); }
 .clock b { display: block; color: var(--text); font-size: clamp(3.75rem, 8.400vw, 8.500rem); white-space: nowrap; font-stretch: 100%; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
-.clock span { display: block; max-width: 34ch; margin-top: var(--space-sm); }
+.clock span { display: block; max-width: 34ch; }
+.clock b + span { margin-top: var(--space-sm); }
 /* the timing tower from the game, with the reader in it */
 .tower { max-width: 23rem; margin-top: var(--space-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .tower li { display: grid; grid-template-columns: 2.75rem 2.25rem minmax(0, 1fr) auto; align-items: center; min-height: 2.5rem; padding-right: var(--space-md); background: var(--raise); }
@@ -216,16 +222,19 @@ html:not(.js) .voice .btn { display: none; }
 .tower .me { background: var(--signal); color: var(--on-signal); --team: var(--on-signal); }
 .tower .me b { background: var(--text); color: var(--ground); }
 .ways { align-self: start; }
-.ways li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-lg); padding-block: var(--space-lg); border-top: 1px solid var(--line); }
+.ways li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2xs) var(--space-md); padding-block: var(--space-lg); border-top: 1px solid var(--line); }
 .ways li:last-child { border-bottom: 1px solid var(--line); }
 .ways h3 { font-size: var(--text-item); letter-spacing: 0; white-space: nowrap; }
 .ways p { color: var(--mute); text-wrap: pretty; }
 .ways p b { font-weight: 700; color: var(--text); white-space: nowrap; }
-.ways .once { grid-column: 2 / -1; margin-top: var(--space-xs); }
+.once { grid-column: 2 / -1; margin-top: var(--space-xs); }
+.ways li:not(.own) img { display: none; }
+.own img { grid-column: 1 / -1; width: 100%; height: auto; margin-bottom: var(--space-md); }
+.ways li:not(.own) .btn { padding-inline: 1.5rem; }
 .soon { font-weight: 650; text-align: right; }
 [data-apps=soon] :is(.ready, .once), [data-apps=ready] .soon { display: none; }
 /* the visitor's own system comes first, and larger */
-.ways .own { grid-template-columns: minmax(0, 1fr) auto; padding-block: 0 var(--space-xl); border-top: 0; }
+.ways .own { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-xs); padding-block: 0 var(--space-xl); border-top: 0; }
 .own h3 { font-size: var(--text-name); letter-spacing: -.02em; }
 .own .btn { grid-row: 1 / 3; grid-column: 2; min-height: 4.5rem; padding-inline: 2.5rem; font-size: 1.5rem; }
 .own p { grid-column: 1; font-size: 1.25rem; line-height: 1.45; }
@@ -245,6 +254,7 @@ footer a:hover { text-decoration-thickness: 2px; }
   .view > div { padding: var(--space-lg) var(--edge) var(--space-xl); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
   .season { grid-template-columns: minmax(0, 1fr); }
   .season figure { min-height: 0; aspect-ratio: 2 / 1; margin-inline: -14% 6%; }
+  .season figure img { width: 114%; }
   .season > div { padding: var(--space-2xl) var(--gutter) 0; }
   .finish { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); }
 }
@@ -259,7 +269,10 @@ footer a:hover { text-decoration-thickness: 2px; }
   .parts { width: 100%; display: flex; flex-wrap: wrap; gap: 0 var(--space-md); padding: 0 var(--edge); font-size: 1rem; }
   .pin h2::before, .pin > p::before, .parts::before { content: none; }
   .turn { padding-left: calc(var(--edge) - .8rem); }
+  .car { margin-top: 0; }
   .js .car { height: 250svh; }
+  .sound { min-height: 0; }
+  .seat { flex: none; min-height: 0; aspect-ratio: 3 / 2; }
 }
 @media (max-width: 45rem) {
   :root { --text-title: clamp(1.95rem, 9.700vw, 4rem); --text-head: clamp(1.75rem, 8.200vw, 3.4rem); }
@@ -273,10 +286,8 @@ footer a:hover { text-decoration-thickness: 2px; }
   .bar .mark svg { width: 1.75rem; height: 1rem; }
   .lap { gap: var(--space-xs); }
   .lap svg { width: 3.25rem; height: 1.5rem; }
-  .hold { bottom: auto; top: 4.75rem; }
   h2 { font-stretch: 110%; }
-  .car { margin-top: 0; }
-  .places { padding-top: var(--space-2xl); }
+  .places { padding-top: var(--space-2xl); scroll-margin-top: var(--space-lg); }
   .places summary { grid-template-columns: minmax(0, 1fr) 4.5rem; gap: var(--space-md); }
   .places summary svg { width: 4.5rem; }
   .places summary span { display: none; }
@@ -290,13 +301,14 @@ footer a:hover { text-decoration-thickness: 2px; }
   .voice .n { font-size: 34vw; }
   .season ol { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
   .ways li, .ways .own { grid-template-columns: minmax(0, 1fr) auto; }
-  .ways li > * { grid-column: 1 / -1; }
+  .ways li > :is(p, img) { grid-column: 1 / -1; }
   .ways li > h3 { grid-column: 1; }
   .ways li > :is(.btn, .soon) { grid-area: 1 / 2; margin-right: .45rem; }
   .ways .own > .btn { grid-area: auto / 1 / auto / -1; justify-self: stretch; margin: var(--space-md) .45rem 0; }
   footer > div { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 45rem) and (orientation: portrait) { .reel { height: calc(100% - 17rem); } } /* the car stays above its title */
+/* upright phones and tablets: the picture ends behind the headline, so that the cars stay above the words */
+@media (max-width: 64rem) and (orientation: portrait) { .reel, .sky { height: calc(100% - 17rem); } .sky img { object-position: 72% 50%; } .hold { bottom: auto; top: 4.75rem; } }
 @media (max-width: 21.500rem) { .lap svg { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
