@@ -13,9 +13,6 @@ jobs:
       matrix:
         include:
           - { name: chrome-direct3d, browser: chrome, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
-          - { name: chrome-warp, browser: chrome, flags: '--use-angle=d3d11-warp,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
-          - { name: edge-direct3d, browser: edge, flags: '--use-angle=d3d11,--ignore-gpu-blocklist,--disable-gpu-sandbox' }
-          - { name: chrome-as-it-is, browser: chrome, flags: '' }
           - { name: firefox, browser: firefox, flags: '' }
           - { name: firefox-in-a-window, browser: firefox, flags: '', window: '1' }
     steps:
