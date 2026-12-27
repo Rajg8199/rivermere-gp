@@ -7,6 +7,7 @@
   color-scheme: dark;
   --ground: #07080a; --raise: #15171b; --raise-2: #22252b; --line: #2b2f36; --dim: #7c848d; --mute: #aeb4bb; --text: #f5f5f3;
   --signal: #e3121b; --signal-hi: #f7262f; --on-signal: #fffaf7;
+  --cas: #0b3fd6; --mor: #d3161d; --rey: #0a6a45; --vos: #0b3fd6; --ish: #12a3dd; /* the teams of the five fastest rivals */
   --face: "Archivo", system-ui, sans-serif;
   --space-2xs: .25rem; --space-xs: .5rem; --space-sm: .75rem; --space-md: 1rem; --space-lg: 1.5rem; --space-xl: 2.5rem; --space-2xl: 4rem; --space-3xl: 6rem; --space-links: clamp(1rem, 2vw, 2rem); --space-columns: clamp(2rem, 5vw, 5rem); --space-foot: clamp(1.5rem, 6svh, 4rem); --space-section: clamp(5.5rem, 8.400vw, 8rem);
   --gutter: clamp(1.25rem, 4vw, 4rem); --edge: max(var(--gutter), calc((100cqw - 90rem) / 2)); /* where the text begins: the gutter, or the middle 90rem of a wide screen */
@@ -108,7 +109,8 @@ html:not(.js) .lap { display: none; }
 .head p { max-width: none; margin-top: var(--space-sm); }
 .screen { position: relative; aspect-ratio: 16 / 9; max-height: 100svh; margin-inline: auto; background: var(--ground); }
 .screen video { width: 100%; height: 100%; object-fit: contain; background: var(--raise); }
-.screen .btn { position: absolute; left: calc(var(--edge) + .6rem); bottom: clamp(1.5rem, 7%, 4rem); min-height: 4.25rem; padding: 0 2.5rem 0 2rem; font-size: clamp(1.1875rem, 1.8vw, 1.5rem); }
+.screen .btn { position: absolute; left: calc(var(--edge) + .6rem); bottom: clamp(1.5rem, 7%, 4rem); min-height: 4rem; padding: 0 var(--space-xl); font-size: clamp(1.1875rem, 1.8vw, 1.5rem); }
+.screen .btn::after { content: ""; position: absolute; inset: calc(-1 * var(--space-sm)) calc(-1 * var(--space-md)) calc(-1 * var(--space-sm)) -60vw; z-index: -2; background: var(--ground); transform: skewX(var(--cut)); }
 
 /* 3. the car, turned by the page or by hand */
 .car { position: relative; margin-top: var(--space-section); }
@@ -159,7 +161,7 @@ html:not(.js) .skies:has([value=day]:checked) .sky [data-sky=day], html:not(.js)
 .skies h2 { padding: var(--space-lg) var(--space-columns) var(--space-xs) var(--edge); }
 .skies .third > p { max-width: none; padding: var(--space-2xs) var(--space-xl) var(--space-md) var(--edge); color: var(--mute); }
 .skies fieldset { display: flex; gap: var(--space-xs); padding: var(--space-2xs) var(--space-xl) var(--space-lg) calc(var(--edge) + .45rem); }
-.skies label { position: relative; display: grid; place-items: center; min-height: 3rem; padding: 0 clamp(1rem, 1.750vw, 1.5rem); cursor: pointer; font-style: italic; font-weight: 750; font-stretch: 106%; }
+.skies label { position: relative; display: grid; place-items: center; min-height: 3rem; padding: 0 clamp(var(--space-md), 1.750vw, var(--space-lg)); cursor: pointer; font-style: italic; font-weight: 750; font-stretch: 106%; }
 .skies input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .skies label span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--raise-2); transform: skewX(var(--cut)); transition: background-color .16s var(--out); }
 .skies label:hover span::before { background: var(--line); }
@@ -178,7 +180,7 @@ html:not(.js) .skies:has([value=day]:checked) .sky [data-sky=day], html:not(.js)
 .voice .n { display: block; margin-left: -.085em; font-size: clamp(5rem, 15.400vw, 16rem); font-stretch: 112%; letter-spacing: -.045em; line-height: .92; white-space: nowrap; transition: color .2s linear; }
 .voice .n + .n { position: absolute; inset: 0 auto auto 0; color: var(--signal-hi); clip-path: inset(-10% calc(100% - var(--played, 0) * 100%) -10% -10%); }
 .voice .on .n:first-child { color: var(--dim); }
-.voice .btn { margin: var(--space-md) 0 0 .4rem; min-height: 3rem; padding: 0 1.5rem 0 1.25rem; font-size: 1.0625rem; }
+.voice .btn { margin: var(--space-md) 0 0 .4rem; min-height: 3rem; padding: 0 var(--space-lg); font-size: 1.0625rem; }
 .voice button:hover .btn::before { background: var(--line); }
 .voice button:focus-visible { outline: 0; }
 .voice button:focus-visible .btn::before { outline: 3px solid var(--text); outline-offset: 3px; }
@@ -229,13 +231,13 @@ html:not(.js) .voice .btn { display: none; }
 .once { grid-column: 2 / -1; margin-top: var(--space-xs); }
 .ways li:not(.own) img, .js .ways li:not(.own) .more { display: none; }
 .own img { grid-column: 1 / -1; width: 100%; height: auto; margin-bottom: var(--space-md); }
-.ways li:not(.own) .btn { padding-inline: 1.5rem; }
+.ways li:not(.own) .btn { padding-inline: var(--space-lg); }
 .soon { font-weight: 650; text-align: right; }
 [data-apps=soon] :is(.ready, .once), [data-apps=ready] .soon { display: none; }
 /* the visitor's own system comes first, and larger */
 .ways .own { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-xs); padding-block: 0 var(--space-xl); border-top: 0; }
 .own h3 { font-size: var(--text-name); letter-spacing: -.02em; }
-.own .btn { grid-row: 1 / 3; grid-column: 2; min-height: 4.5rem; padding-inline: 2.5rem; font-size: 1.5rem; }
+.own .btn { grid-row: 1 / 3; grid-column: 2; min-height: 4.5rem; padding-inline: var(--space-xl); font-size: 1.5rem; }
 .own p { grid-column: 1; font-size: 1.25rem; line-height: 1.45; }
 .own .once { grid-column: 1 / -1; max-width: 46ch; margin-top: var(--space-md); }
 
