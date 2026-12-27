@@ -65,8 +65,8 @@ for (const d of all('.places details')) {
   const s = $('summary', d); let was = null; s.addEventListener('click', () => { was = s.getBoundingClientRect().top; });
   d.addEventListener('toggle', () => {
   if (!d.open) return; for (const o of all('.places details[open]')) if (o !== d) o.open = false;
-  // the row that was pressed stays under the pointer, although the picture above it has gone
-  if (was !== null) { scrollBy({ top: s.getBoundingClientRect().top - was, behavior: 'instant' }); was = null; } if (still.matches) return; const line = $('.view div svg', d), img = $('img', d);
+  // the row that was pressed stays under the pointer, although the picture above it has gone. Then the page glides on, if that is needed to see the new picture whole
+  if (was !== null) { scrollBy({ top: s.getBoundingClientRect().top - was, behavior: 'instant' }); was = null; const r = d.getBoundingClientRect(), more = Math.min(r.bottom + 24 - innerHeight, r.top - 84); if (more > 4) scrollBy({ top: more, behavior: still.matches ? 'instant' : 'smooth' }); } if (still.matches) return; const line = $('.view div svg', d), img = $('img', d);
   img.animate([{ clipPath: 'polygon(0 0, 0 0, -12.45% 100%, 0 100%)' }, { clipPath: 'polygon(0 0, 100% 0, 87.55% 100%, 0 100%)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }); line.animate([{ strokeDasharray: '1100', strokeDashoffset: '1100' }, { strokeDasharray: '1100', strokeDashoffset: '0' }], { duration: 1100, easing: 'cubic-bezier(.4,0,.2,1)' });
   });
 }
