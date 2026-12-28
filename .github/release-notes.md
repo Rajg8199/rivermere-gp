@@ -1,3 +1,12 @@
+### New in 1.0.1
+
+- The game needs less graphics memory: about a third less on a computer once you have driven a few circuits, and less than half on a phone.
+- When the computer has to restart its graphics, the game now starts again by itself with your choices kept. Before, a race could go on without a picture.
+
+You can install it over the old version. Your career and your best laps stay.
+
+### Download
+
 | Your computer | Download |
 | --- | --- |
 | Windows 10 or 11 | **Rivermere-GP-Setup.exe** |

@@ -1,4 +1,4 @@
-# Treats dist/Rivermere-GP-Setup.exe the way a player does: installs it, plays, lets the page crash, starts it twice, and removes it again.
+# Treats dist/Rivermere-GP-Setup.exe the way a player does: installs it over the version that is offered now, plays, lets the page crash, starts it twice, and removes it again.
 #   pwsh win/try.ps1 [-Out folder]
 # Only for a computer that nobody plays on: at the end Rivermere GP is gone from it.
 param([string]$Out = 'dist/windows-test')
@@ -10,6 +10,8 @@ $place = Join-Path $env:LOCALAPPDATA 'Programs\Rivermere GP'
 $game = Join-Path $place 'Rivermere GP.exe'
 $data = Join-Path $env:LOCALAPPDATA 'Rivermere GP'
 $links = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs')) | ForEach-Object { Join-Path $_ 'Rivermere GP.lnk' }
+$three = { param($v) if ($v) { ($v.Trim() -split '\.')[0..2] -join '.' } } # 1.2.3, whatever else stands behind it
+$new = & $three ([System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup).FileVersion)
 $script:bad = 0
 $script:lines = @()
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -33,6 +35,9 @@ function Photo([string]$Name) {
     $picture.Dispose()
   } catch { Write-Host "no picture of ${Name}: $_" }
 }
+
+# which version of the game is installed
+function Installed { & $three (Get-Item $game -ErrorAction SilentlyContinue).VersionInfo.ProductVersion }
 
 function Until([scriptblock]$Is, [int]$Seconds) {
   $end = (Get-Date).AddSeconds($Seconds)
@@ -61,6 +66,16 @@ function Play([string]$Name, [string]$With, [hashtable]$More = @{}) {
   Check "the test '$Name' in the app" ($ended -and $run.ExitCode -eq 0) ('code {0}, {1:N0} s' -f $run.ExitCode, ((Get-Date) - $began).TotalSeconds)
 }
 
+# ---- the version that players have today, with a career begun in it: the new one will be installed over it. The very first release has none before it
+$older = Join-Path $env:TEMP 'Rivermere-GP-older.exe'
+try { Invoke-WebRequest 'https://github.com/Rajg8199/rivermere-gp/releases/latest/download/Rivermere-GP-Setup.exe' -OutFile $older -MaximumRetryCount 3 -RetryIntervalSec 5 } catch { Write-Host "no older version to begin with: $_" }
+$update = Test-Path $older
+if ($update) {
+  $null = Start-Process $older -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+  Check 'the version offered today can be installed' (Test-Path $game) (Installed)
+  Play 'older' 'win/old.js'
+}
+
 # ---- first by hand, to see the pages of the installer
 try {
   $wizard = Start-Process $setup -PassThru
@@ -68,7 +83,7 @@ try {
     Start-Sleep 2
     Photo 'installer-1'
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    $null = Until { Test-Path $links[1] } 90
+    $null = Until { (Test-Path $links[1]) -and (Installed) -eq $new } 90
     Start-Sleep 4
     Photo 'installer-2'
   } else { Write-Host 'the installer showed no window' }
@@ -86,7 +101,11 @@ Check 'Windows lists it among the apps' ($entry.DisplayName -eq 'Rivermere GP') 
 $size = (Get-ChildItem $place -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ('{0:N1} MB on disk, {1:N1} MB to download' -f ($size / 1MB), ((Get-Item $setup).Length / 1MB))
 
-# ---- the game itself
+# ---- the game itself, first with what the older version left behind
+if ($update) {
+  Check 'the update has replaced the older version' ((Installed) -eq $new) "$(Installed) is installed, the installer brings $new"
+  Play 'kept' 'win/kept.js'
+}
 Play 'game' 'win/test.js'
 Play 'again' 'win/again.js' @{ CRASH = '1' }
 
