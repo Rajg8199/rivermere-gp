@@ -52,7 +52,7 @@ input[type=range]{accent-color:var(--signal);width:100%;height:24px;margin:0;cur
 /* the bar never looks dead: after four seconds a soft light crosses it again and again. The browser moves that by itself, even while the page is busy */
 .prog i{position:relative}.prog i::after{content:"";position:absolute;inset:0 auto 0 0;width:36%;background:linear-gradient(90deg,var(--clear),var(--sheen),var(--clear));transform:translateX(-110%);will-change:transform;animation:sheen 2.6s 4s linear infinite}@keyframes sheen{to{transform:translateX(300%)}}
 /* when loading takes very long, a report can be copied from here */
-#loadR,#repGo{min-width:134px;text-align:center}#loadR{position:absolute;top:max(24px,var(--sa-t));right:max(48px,var(--sa-r));min-height:38px;font-size:14px;visibility:hidden;opacity:0;animation:there .01s 25s linear forwards,come .6s 25s linear forwards}@keyframes there{to{visibility:visible}}@keyframes come{to{opacity:1}}
+#loadR,#repGo{min-width:134px;text-align:center}#load.stuck{cursor:pointer}#load.stuck :is(#tip,.prog i){visibility:hidden}#load.stuck #loadT{color:var(--paper);font-size:18px;font-weight:650;line-height:1.35}#load.stuck #loadR{visibility:visible;opacity:1;animation:none}#loadR{position:absolute;top:max(24px,var(--sa-t));right:max(48px,var(--sa-r));min-height:38px;font-size:14px;visibility:hidden;opacity:0;animation:there .01s 25s linear forwards,come .6s 25s linear forwards}@keyframes there{to{visibility:visible}}@keyframes come{to{opacity:1}}
 
 /* ---- menu frame */
 .screen{position:fixed;inset:0;z-index:2}

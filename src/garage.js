@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSun } from './sun.js';
 import { W } from './sky.js';
 import { CarView, Wheels, compoundColour, sharpen } from './carmodel.js';
-import { texture } from './tex.js';
+import { texture, LEAN } from './tex.js';
 import { slashes } from './scenery.js';
 import { NUM } from './livery.js';
 import { TEAMS, clamp, lerp, rng } from './spec.js';
@@ -16,7 +16,7 @@ export function studioLight(r, white) {
   if (white) { add(9, 1.6, 0, 7, 0, 7); add(10, 1.1, 0, 4.4, 8, 3.4); add(10, 1.1, 0, 4.4, -8, 3.4); add(4, 1.4, 9, 3, 0, 2.6); add(4, 1.4, -9, 3, 0, 2.6); const f = new THREE.Mesh(new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); f.material.color.setScalar(0.5); f.position.y = -0.9; s.add(f); }
   else { // rings of light above, tall red strips around, two broad soft boxes to draw the shape of the car
     for (const [a, b, k] of [[2.9, 3.15, 30], [5, 5.2, 16]]) { const q = new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); q.material.color.setScalar(k); q.position.y = 4.4; s.add(q); } for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; add(0.32, 3.8, Math.cos(a) * 9, 2.2, Math.sin(a) * 9, 13, [1, 0.045, 0.04]); } add(8, 0.8, 6, 3.0, -7, 8); add(7, 0.6, -5, 3.0, 8, 5); add(3.4, 0.7, 9, 2.4, 3, 4); const f = new THREE.Mesh(new THREE.PlaneGeometry(24, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); f.material.color.setScalar(0.022); f.position.y = -0.9; s.add(f); }
-  const pm = new THREE.PMREMGenerator(r), was = r.toneMapping; r.toneMapping = THREE.NoToneMapping; const rt = pm.fromScene(s, 0, 0.1, 60, { size: 512 }); r.toneMapping = was; pm.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return { env: rt, level: white ? 0.85 : 1 };
+  const pm = new THREE.PMREMGenerator(r), was = r.toneMapping; r.toneMapping = THREE.NoToneMapping; const rt = pm.fromScene(s, 0, 0.1, 60, { size: LEAN ? 256 : 512 }); r.toneMapping = was; pm.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return { env: rt, level: white ? 0.85 : 1 };
 }
 const bright = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }); m.color.setRGB(r, g, b); return m; };
 // ways of looking at the car: angle round it from the nose, height, distance, the point in the middle, and the width of the lens
@@ -28,7 +28,7 @@ export const CLOSE = { nose: [0.5, 0.16, 3.2, [2.3, 0.3, 0], 34], tail: [2.55, 0
 export class Garage {
   constructor(view, font) {
     this.view = view; this.font = font; const r = view.r, S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x040405); S.fog = new THREE.Fog(0x050506, 11, 30); this.studio = studioLight(r, false); S.environment = this.studio.env.texture; S.environmentIntensity = 1.05;
-    const sun = this.sun = makeSun(); sun.color.set(0xffffff); sun.intensity = 1.5; sun.position.set(0.42, 1, -0.5); sun.shadow.span = [4.4, 13]; sun.shadow.radius = 3.4; sun.shadow.normalBias = 0.008; S.add(sun); this.hemi = new THREE.HemisphereLight(0x8a93a6, 0x140c0d, 0.26); S.add(this.hemi);
+    const sun = this.sun = makeSun(); sun.color.set(0xffffff); sun.intensity = 1.5; sun.position.set(0.42, 1, -0.5); sun.shadow.span = [4.4, 13]; { const n = LEAN ? 768 : 1536; sun.shadow.mapSize.set(n, n); sun.shadow.radius = 3.4 * n / 2048; } /* a hall this small needs no larger map; two of 2048 took 128 MB */ sun.shadow.normalBias = 0.008; S.add(sun); this.hemi = new THREE.HemisphereLight(0x8a93a6, 0x140c0d, 0.26); S.add(this.hemi);
     this.build(); this.wheels = new Wheels(S, 1, true); this.team = -1; this.tyre = 'soft'; this.mirror(); this.at = { ...this.pose('hero') }; this.to = { ...this.at }; this.idle = 9; this.time = 0; this.frame = [0, 0, 1]; this.framed = [0, 0, 1];
   }
   pose(k) { const [az, el, dist, at, fov] = VIEWS[k] || CLOSE[k] || HERO; return { az, el, dist, x: at[0], y: at[1], z: at[2], fov }; }
@@ -84,6 +84,6 @@ export class Garage {
   // the garage is always dry, still and lit from above, whatever the weather outside
   light(on) { const keys = ['uWet', 'uSnow', 'uRain', 'uNight', 'uGloom', 'uSSR']; if (on) { this.out = keys.map(k => W[k].value); keys.forEach(k => { W[k].value = 0; }); } else keys.forEach((k, i) => { W[k].value = this.out[i]; }); }
   // one tyre on its own, for the pictures beside the compounds
-  tyreStage() { if (this.ts) return this.ts; const s = new THREE.Scene(); s.background = new THREE.Color(0x000000); s.fog = new THREE.Fog(0x000000, 900, 1000); /* far away: with it the tyre is drawn by the same programs as in the garage */ s.environment = this.studio.env.texture; s.environmentIntensity = 1.5; const sun = makeSun(); sun.position.set(0.5, 0.9, 1); sun.intensity = 1.8; sun.shadow.span = [2, 6]; s.add(sun, new THREE.HemisphereLight(0x9aa3b5, 0x201314, 0.6)); const w = new Wheels(s, 1, true); this.ts = { s, w, sun }; return this.ts; }
+  tyreStage() { if (this.ts) return this.ts; const s = new THREE.Scene(); s.background = new THREE.Color(0x000000); s.fog = new THREE.Fog(0x000000, 900, 1000); /* far away: with it the tyre is drawn by the same programs as in the garage */ s.environment = this.studio.env.texture; s.environmentIntensity = 1.5; const sun = makeSun(); sun.position.set(0.5, 0.9, 1); sun.intensity = 1.8; sun.shadow.span = [2, 6]; sun.shadow.mapSize.set(512, 512); sun.shadow.radius = 0.6; s.add(sun, new THREE.HemisphereLight(0x9aa3b5, 0x201314, 0.6)); const w = new Wheels(s, 1, true); this.ts = { s, w, sun }; return this.ts; }
 }
 export { compoundColour };

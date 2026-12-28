@@ -16,6 +16,7 @@ import { Guide } from './guide.js';
 import { Debris } from './debris.js';
 import { Crew } from './crew.js';
 import { Mirrors } from './mirrors.js';
+import { LEAN } from './tex.js';
 import { LensBlur } from './blur.js';
 import { PaceCar } from './pacecar.js';
 import { podiumSample } from './cinema.js';
@@ -72,7 +73,7 @@ export class View {
   get chip() { if (this.name === undefined) { const gl = this.r.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); this.name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''); } return this.name; }
   get chipless() { return /swiftshader|basic render|llvmpipe|softpipe|software/i.test(this.chip); }
   // lines: the height of the finished picture, or 0 for as fine as the window is; steady: may the scene shrink for a while to keep 60 pictures a second?
-  quality(q, lines = this.lines, steady = this.pace.on) { this.q = q; this.lines = lines; this.pace.on = steady; this.key = ''; const s = this.sun.shadow, m = { ultra: 3072, high: 2048, medium: 1536, low: 1024 }[q]; if (s.mapSize.x !== m) { s.mapSize.set(m, m); s.map?.dispose(); s.map = null; } this.finish.glow = q !== 'low'; this.finish.shade = q === 'high' || q === 'ultra'; this.mirror(); this.size(); }
+  quality(q, lines = this.lines, steady = this.pace.on) { this.q = q; this.lines = lines; this.pace.on = steady; this.key = ''; const s = this.sun.shadow, m = { ultra: 3072, high: 2048, medium: LEAN ? 1024 : 1536, low: LEAN ? 768 : 1024 }[q]; if (s.mapSize.x !== m) { s.mapSize.set(m, m); s.map?.dispose(); s.map = null; } this.finish.glow = q !== 'low'; this.finish.shade = q === 'high' || q === 'ultra'; this.mirror(); this.size(); }
   size() {
     const w = innerWidth || 1, h = innerHeight || 1, side = Math.min(w, h), own = devicePixelRatio || 1, out = this.lines ? this.lines / side : Math.min(own, 2160 / side), key = [this.q, this.lines, this.pace.on, out.toFixed(3), w, h].join();
     if (key !== this.key) { this.key = key; const [begin, most, least] = FINE[this.q], top = this.pace.on ? Math.min(1, most / out) : 1, start = this.pace.on ? Math.min(top, begin / out * (this.lines > 1100 ? 1.2 : 1)) : 1; this.pace.set(clamp(least / (out * side), 0.4, start), top, start); }

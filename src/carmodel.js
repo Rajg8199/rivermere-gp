@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { helmet, led, tyreSheet, treadSheet, tyreWall } from './tex.js';
+import { LEAN, helmet, led, tyreSheet, treadSheet, tyreWall } from './tex.js';
 import { livery } from './livery.js';
 import { shape, driverShape, hubShape, camBar, FX, RX, WR, FZ, RZ, FLAP, LAMP, HEAD, HANDS } from './bodywork.js';
 import { tyreShape, rimShape } from './wheelshape.js';
@@ -77,10 +77,10 @@ function contactMap(g) {
   let src = a; for (let n = 0; n < 3; n++) for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = new Float32Array(w * h), R = 3; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -R; k <= R; k++) { const X = x + dx * k, Y = y + dy * k; if (X >= 0 && Y >= 0 && X < w && Y < h) s += src[Y * w + X]; } o[y * w + x] = s / (2 * R + 1); } src = o; }
   const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255 * Math.min(1, src[i] * 0.98); const t = new THREE.DataTexture(d, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
-// Paint and helmets are made the first time a team is needed. One sheet of paint at full size takes 28 MB, so phones and the teams that only join the bigger grids get it at half size.
-const paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small || team > 3 ? 0.5 : 1, m = finishAs(lacquer(paintOf(team, size)), TEAMS[team].look?.finish); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
-// the player's own car is seen from close by, so it always gets the large sheet
-export function sharpen(team) { const m = skinOf(team); if (shared.small || m.userData.size === 1) return; m.map.dispose(); m.map = paintOf(team, 1); m.userData.size = 1; }
+// Paint and helmets are made the first time a team is needed. One sheet of paint at full size takes 28 MB, so the teams that only join the bigger grids get it at half size, and phones at a third.
+const THIRD = 0.34, paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small ? THIRD : team > 3 ? 0.5 : 1, m = finishAs(lacquer(paintOf(team, size)), TEAMS[team].look?.finish); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
+// the player's own car is seen from close by, so it always gets the large sheet. On a phone that is the one of half size, and the car before gives its own back
+export function sharpen(team) { const best = shared.small ? 0.5 : 1, sheet = (t, size) => { const m = skinOf(t); if (m.userData.size === size) return; m.map.dispose(); m.map = paintOf(t, size); m.userData.size = size; }; if (shared.small && shared.sharp !== undefined && shared.sharp !== team && shared.skins[shared.sharp]) sheet(shared.sharp, THIRD); shared.sharp = team; sheet(team, best); }
 // a car has new parts (see shop.js): only what they touch is made again, when it is next needed
 const BODY = ['front', 'rear', 'cover', 'mirrors', 'halo', 'exhaust'], DRIVER = ['suit', 'helmet'];
 export function refit(team, kinds) {
@@ -99,7 +99,7 @@ function piece(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(
 export function ready(teams) { const t = performance.now(); let some = false; while (piece(teams)) { some = true; if (performance.now() - t > 10) break; } return some; }
 // what all cars share, in small steps, see worldSteps in world.js
 export function* carMaterialSteps(font) {
-  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.making = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
+  shared.font = font; shared.small = LEAN; shared.geo = {}; shared.making = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
   shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()]; yield; carGeo(0, 'mid'); yield;
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
   return shared;

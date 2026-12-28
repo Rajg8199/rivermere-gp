@@ -3,13 +3,19 @@ import { rng } from './spec.js';
 export function canvas(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; }
 // A phone has little memory to spare: once a picture is on the graphics chip, the copy it was made from is thrown away.
 // keep: a picture that is painted again later. After the browser has taken the graphics chip away and given it back, such a page has to start again, see view.js
-export const LEAN = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+// A computer whose graphics chip was taken away a moment ago is treated like a phone, see lost in main.js
+export const LEAN = typeof matchMedia === 'function' && (matchMedia('(pointer: coarse)').matches || (() => { try { return Date.now() - JSON.parse(localStorage.getItem('rivermere-gp')).hurt.t < 9e5; } catch { return false; } })());
 // A tiny copy stays, so that its colours can still be asked for, see turf.js
 export const once = t => { if (LEAN) t.onUpdate = () => { const c = t.image; if (!c?.getContext) return; t.image = canvas(16, 16, g => g.drawImage(c, 0, 0, 16, 16)); c.width = c.height = 0; t.onUpdate = () => console.warn('A picture that was let go is wanted again', c, t.name); }; return t; };
+// A phone's screen shows less than half as many points, and its browser takes the graphics chip away from a page that wants too much memory: the large pictures are handed over at half their size there, which needs a quarter of the room
+const half = c => canvas(c.width >> 1, c.height >> 1, (g, w, h) => { g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, w, h); c.width = c.height = 0; });
+export const light = c => LEAN && c.width * c.height >= 524288 ? half(c) : c;
 export function texture(w, h, draw, o = {}) {
-  const t = new THREE.CanvasTexture(canvas(w, h, draw)); t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  const paint = () => { const cv = canvas(w, h, draw); return o.keep ? cv : light(cv); }, t = new THREE.CanvasTexture(paint()); t.paint = o.keep ? null : paint; t.wrapS = t.wrapT = o.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   t.anisotropy = 8; if (!o.data) t.colorSpace = THREE.SRGBColorSpace; return o.keep ? t : once(t);
 }
+// A picture that is not needed for a while gives its room on the graphics chip back. When it is wanted again it is sent over once more; on a phone, which keeps no copy, it is painted again first
+export const rest = t => { if (t.resting || !t.paint) return; t.resting = true; t.onUpdate = null; t.dispose(); }, wake = t => { if (!t.resting) return; t.resting = false; if (LEAN) t.image = t.paint(); once(t).needsUpdate = true; };
 const R = rng(11);
 const tile = (w, h, x, y, r, f) => { for (const a of x < r ? [0, w] : x > w - r ? [0, -w] : [0]) for (const b of y < r ? [0, h] : y > h - r ? [0, -h] : [0]) f(x + a, y + b); };
 function speckle(g, w, h, n, cols, s0, s1) { for (let i = 0; i < n; i++) { g.fillStyle = cols[(R() * cols.length) | 0]; const s = s0 + R() * (s1 - s0); tile(w, h, R() * w, R() * h, s + 1, (x, y) => g.fillRect(x, y, s, s)); } }
@@ -21,7 +27,7 @@ export function tarmac() {
   const g = mk(c, (d, o, x, y) => { const v = 104 + H(x, y) * 62 + (R() - 0.5) * 16; d[o] = v; d[o + 1] = v + 1; d[o + 2] = v + 3; d[o + 3] = 255; }); for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(24,26,30,${R() * 0.05})`; const x = R() * N, q = 6 + R() * 50; g.fillRect(x, 0, q, N); g.fillRect(x - N, 0, q, N); }
   mk(n, (d, o, x, y) => { const a = (H(x - 1, y) - H(x + 1, y)) * 1.5, b = (H(x, y - 1) - H(x, y + 1)) * 1.5, l = Math.sqrt(a * a + b * b + 1); d[o] = (a / l * 0.5 + 0.5) * 255; d[o + 1] = (b / l * 0.5 + 0.5) * 255; d[o + 2] = (1 / l * 0.5 + 0.5) * 255; d[o + 3] = 255; });
   mk(r, (d, o, x, y) => { d[o] = 0; d[o + 1] = 235 - H(x, y) * 78; d[o + 2] = 0; d[o + 3] = 255; });
-  return [c, n, r].map((q, i) => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!i) t.colorSpace = THREE.SRGBColorSpace; return once(t); });
+  return [c, n, r].map((q, i) => { const t = new THREE.CanvasTexture(light(q)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!i) t.colorSpace = THREE.SRGBColorSpace; return once(t); });
 }
 export const rubber = () => texture(64, 512, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 700; i++) { const a = R(); g.fillStyle = `rgba(8,8,10,${0.05 + a * 0.12})`; g.fillRect(6 + R() * (w - 12), R() * h * 0.5, 1 + R() * 2.4, h * (0.2 + R() * 0.6)); } const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(0,0,0,1)'); q.addColorStop(0.3, 'rgba(0,0,0,0)'); q.addColorStop(0.7, 'rgba(0,0,0,0)'); q.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = q; g.fillRect(0, 0, w, h); }, { clamp: true });
 export const tuft = () => texture(256, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 150; i++) { const x = R() * w, t = 0.35 + R() * 0.65, l = 110 + R() * 110; g.strokeStyle = `rgb(${l * 0.72 | 0},${l * 0.86 | 0},${l * 0.36 | 0})`; g.lineWidth = 1.2 + R() * 1.8; g.beginPath(); g.moveTo(x, h); g.quadraticCurveTo(x + (R() - 0.5) * 12, h * (1 - t * 0.6), x + (R() - 0.5) * 36, h * (1 - t)); g.stroke(); } });

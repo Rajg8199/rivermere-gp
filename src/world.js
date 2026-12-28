@@ -16,7 +16,9 @@ const V3 = THREE.Vector3;
 
 // Materials and textures are made once and shared by every circuit, so changing track only rebuilds shapes.
 let guest = ''; // the player's own team, if its name hangs over the last garages
-const lib = {}, maps = {}, mat = (k, f) => lib[k] ||= f(), map = (k, f) => maps[k] ||= f();
+const lib = {}, maps = {}, pictures = m => Object.values(m).filter(v => v?.isTexture), mat = (k, f) => { const m = lib[k]; if (!m) return lib[k] = f(); for (const t of pictures(m)) TX.wake(t); return m; }, asked = new Set(), map = (k, f) => { asked.add(k); const v = maps[k] ||= f(); for (const t of [v].flat()) TX.wake(t); return v; }, GROUND = ['tarmac', 'grass', 'sand', 'gravel', 'kerb', 'pave', 'crowd', 'tyres']; // the last ones are mixed into the ground everywhere, so they always stay
+// the pictures that only other circuits need make room on the graphics chip; their materials stay, and with them their programs
+const makeRoom = root => { const used = new Set(), here = new Set(Object.entries(maps).filter(([k]) => asked.has(k) || GROUND.includes(k)).flatMap(e => e[1])); asked.clear(); root.traverse(o => { for (const m of [o.material].flat()) if (m) { used.add(m); for (const t of pictures(m)) here.add(t); } }); for (const t of [...Object.values(lib).filter(m => !used.has(m)).flatMap(pictures), ...Object.values(maps).flat()]) if (!here.has(t)) TX.rest(t); };
 const std = o => new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0, ...o }), off = k => ({ polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k * 2 });
 
 // A strip that follows the circuit. cols(i) returns [distance from centre, height offset, u] for each lengthwise line.
@@ -284,7 +286,7 @@ export function* worldSteps(scene, T, font) {
   const fine = lawn ? [lawn.root] : []; root.traverse(o => { if (['people', 'walkers', 'wire', 'cable', 'outdoors', 'tents', 'bulbs', 'jackdaws', 'fallen', 'vines'].includes(o.material?.name)) fine.push(o); }); // too small to be seen in a mirror
   // the player's own team moves into the last garages, or out again
   const movesIn = t => { const own = t || TEAMS[STOCK - 1], key = t ? t.name + t.main : ''; if (key === guest) return; guest = key; const c = mats.names.map.image; nameRow(c.getContext('2d'), c.width, STOCK - 1, own, font); mats.names.map.needsUpdate = true; mats['t_' + TEAMS[STOCK - 1].id].color.set(own.main); };
-  return { movesIn, root, fine, har, oas, val, wod, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
+  makeRoom(root); return { movesIn, root, fine, har, oas, val, wod, over, pool: !!shaped, ground, info, crowds, lampAt: lit.at, lakeY: LAKE_Y,
     lawn,
     lights(k) { starts.forEach((m, i) => { m.emissiveIntensity = i < k ? 5 : 0; }); },
     // thick air hides the mountains first

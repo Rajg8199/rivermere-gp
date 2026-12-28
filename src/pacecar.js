@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Kit, Shade, grid, lathe, tube, block, lid, join, mirror, move, turn, from, profile, sheet, wing } from './shape.js';
 import { lacquer, shadowUnder } from './carmodel.js';
-import { canvas } from './tex.js';
+import { canvas, light } from './tex.js';
 import { clamp, lerp } from './spec.js';
 // The safety car: a low road-going coupé with a bar of lights on the roof. x points forwards, y up, z to the right; metres, with the road at zero.
 const FRONT = 1.36, REAR = -1.34, R = 0.355, ARCH = 0.398, NOSE = 2.27, TAIL = -2.27, BACK = [0.42, 0.62, 0.22, 0.26], PAINT = [0.34, 0.18, 1, 0.5], GLOSS = [0.34, 0.12, 1, 0], CARBON = [0.42, 0.3, 0.9, 1], GLASS = [0.05, 0.85, 1, 0], MATT = [0.75, 0, 0, 0], METAL = [0.28, 1, 0, 0], RUBBER = [0.86, 0, 0, 0];
@@ -14,7 +14,7 @@ const roof = profile([[0.98, 0.86], [0.7, 0.99], [0.4, 1.118], [0.1, 1.205], [-0
 const U = x => (x - TAIL) / (NOSE - TAIL), steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
 function sheetOf(font) { // the paint: right side, left side, and everything seen from above
-  const W = 2048, H = 1024, t = new THREE.CanvasTexture(canvas(W, H, g => {
+  const W = 2048, H = 1024, t = new THREE.CanvasTexture(light(canvas(W, H, g => {
     const M = W / (NOSE - TAIL), X = x => (x - TAIL) * M, white = '#eceef0', red = '#d8232a', dark = '#0a0b0c'; g.fillStyle = white; g.fillRect(0, 0, W, H);
     const face = (px, w = 850) => { g.font = `italic ${w} ${px}px ${font}`; g.fontStretch = 'expanded'; g.textAlign = 'center'; g.textBaseline = 'middle'; };
     for (const left of [false, true]) { const y0 = left ? 0.5 : 0.75, Y = y => H * (y0 + 0.25 * (1 - y / 0.95)), K = H * 0.25 / 0.95, bar = (x, w, c, lean = 0.34) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(x), Y(0)); g.lineTo(X(x - w), Y(0)); g.lineTo(X(x - w - lean), Y(0.95)); g.lineTo(X(x - lean), Y(0.95)); g.fill(); };
@@ -22,7 +22,7 @@ function sheetOf(font) { // the paint: right side, left side, and everything see
     { const Y = z => H * (0.25 + z * 0.25), bar = (x, w) => { g.fillStyle = red; g.beginPath(); for (const [a, b] of [[x, -1], [x - 0.34, 0], [x, 1], [x - w, 1], [x - w - 0.34, 0], [x - w, -1]]) g.lineTo(X(a), Y(b)); g.fill(); }; bar(1.36, 0.1); bar(1.2, 0.05); bar(-1.5, 0.3); g.save(); g.translate(X(1.72), Y(0)); g.rotate(-Math.PI / 2); g.scale(H * 0.25 / M, 1); face(112); g.fillStyle = dark; g.fillText('SAFETY', 0, -40); g.fillText('CAR', 0, 70); g.restore();
       // the panel at the back, drawn where the cabin hides it
       const [bx, by, bw, bh] = BACK, px = bx * W, py = H * (1 - by - bh), pw = bw * W, ph = bh * H; g.fillStyle = white; g.fillRect(px, py, pw, ph); g.fillStyle = dark; g.fillRect(px, py + ph * 0.62, pw, ph * 0.38); g.fillStyle = red; g.fillRect(px, py + ph * 0.56, pw, ph * 0.05); g.save(); g.translate(px + pw / 2, py + ph * 0.445); g.scale(pw / ph * 0.46 / 1.5, 1); face(ph * 0.19); g.fillStyle = dark; g.fillText('SAFETY CAR', 0, 0); g.restore(); }
-  })); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
+  }))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
 function shell(k) {
