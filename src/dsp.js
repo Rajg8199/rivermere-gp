@@ -7,3 +7,10 @@ export const mix = (...l) => { const o = new Float32Array(l[0][0].length); for (
 export function seam(a, n) { const L = a.length - n, o = a.slice(0, L); for (let i = 0; i < n; i++) { const k = i / n; o[i] = a[i] * Math.sqrt(k) + a[L + i] * Math.sqrt(1 - k); } return o; }
 // a slow, smooth wander between -1 and 1 that joins up at the end: `points` turns in all
 export function wander(n, points, R) { const p = Array.from({ length: points }, () => R() * 2 - 1), o = new Float32Array(n); for (let i = 0; i < n; i++) { const u = i / n * points, a = Math.floor(u), f = u - a, k = f * f * (3 - 2 * f); o[i] = p[a % points] * (1 - k) + p[(a + 1) % points] * k; } return o; }
+// The same sound at another rate, from so many samples a second to so many. More of them: a smooth curve through four neighbours. Fewer: each is the mean of those it stands for
+export function rerate(a, from, to) {
+  if (from === to) return a; const q = from / to, n = Math.max(1, Math.round(a.length / q)), o = new Float32Array(n), at = i => a[i] || 0;
+  if (q > 1) for (let i = 0; i < n; i++) { const x = i * q, end = Math.min(a.length, x + q); let sum = 0; for (let j = Math.floor(x); j < end; j++) sum += a[j] * (Math.min(j + 1, end) - Math.max(j, x)); o[i] = sum / q; }
+  else for (let i = 0; i < n; i++) { const x = i * q, j = Math.floor(x), t = x - j, A = at(j - 1), B = at(j), C = at(j + 1), D = at(j + 2); o[i] = B + 0.5 * t * (C - A + t * (2 * A - 5 * B + 4 * C - D + t * (3 * (B - C) + D - A))); }
+  return o;
+}
