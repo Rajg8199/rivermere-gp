@@ -11,9 +11,11 @@
     // the browser offers to install the game: kept until the player presses the button in the settings
     addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.offer = e; tell(); }); addEventListener('appinstalled', () => { window.offer = null; tell(); });
   }
-  const touch = matchMedia('(pointer: coarse)').matches || q.has('phone'); if (!first || !touch || q.has('framed') || q.has('upright')) return;
-  window.stop(); window.shell = true; /* the rest of this page is not needed: the frame loads it again, from what the browser has kept */
-  const root = document.documentElement, body = document.body || root.appendChild(document.createElement('body')), css = document.createElement('style'), probe = document.createElement('i'); q.set('framed', '1');
+  const touch = matchMedia('(pointer: coarse)').matches || q.has('phone'); if (!first || !touch || q.has('framed') || q.has('upright')) return; window.shell = true;
+  // Called by the first line of the body, see index.html. The rest of this page is not needed: the frame loads it again, from what the browser has kept.
+  // It must not stop any sooner. Chrome waits for the body before it draws a page, and a page that has never been drawn gets no touches: on Android nobody could press a button
+  window.frameUp = () => { window.stop();
+  const { body } = document, css = document.createElement('style'), probe = document.createElement('i'); q.set('framed', '1');
   css.textContent = 'html,body{margin:0;height:100%;background:#07080a;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}body{position:fixed;inset:0}iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:#07080a}i{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}'; head.append(css);
   frame = document.createElement('iframe'); frame.title = 'Rivermere GP'; frame.allow = 'fullscreen; autoplay; gamepad; clipboard-write; web-share; screen-wake-lock; accelerometer; gyroscope'; frame.allowFullscreen = true; frame.src = `${location.pathname}?${q}${location.hash}`;
   // turned a quarter to the right while the screen is upright; the notch and the rounded corners turn with it
@@ -23,5 +25,5 @@
     try { const s = frame.contentDocument.documentElement.style; ['t', 'r', 'b', 'l'].forEach((k, i) => s.setProperty('--sa-' + k, at[i])); } catch { /* not loaded yet */ }
   };
   body.append(probe, frame); lay(); addEventListener('resize', lay); addEventListener('orientationchange', () => setTimeout(lay, 250)); frame.addEventListener('load', () => { lay(); frame.contentWindow.focus(); tell(); });
-  addEventListener('hashchange', () => { try { frame.contentWindow.location.hash = location.hash; } catch { /* the game starts without it */ } });
+  addEventListener('hashchange', () => { try { frame.contentWindow.location.hash = location.hash; } catch { /* the game starts without it */ } }); };
 })();
