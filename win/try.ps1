@@ -49,10 +49,13 @@ function Until([scriptblock]$Is, [int]$Seconds) {
 function Play([string]$Name, [string]$With, [hashtable]$More = @{}) {
   $words = @{
     SCRIPT = (Resolve-Path $With).Path; LOG = (Join-Path $Out "$Name.txt"); SHOT = (Join-Path $Out "$Name.png"); DATA = (Join-Path $env:TEMP 'Rivermere GP test')
-    SIZE = '960x600'; QUERY = '&debug=1&seed=7'; LIMIT = '1500'
+    SIZE = '960x600'; LIMIT = '1500'
+    # rate: a sound card like in most Windows computers. A runner has none at all, and what the browser puts in its place is kinder than a real one
+    QUERY = '&debug=1&seed=7&rate=48000'
     # the runner has no graphics chip: Windows then works Direct3D out by itself, which is slow but takes the same way as a real one
     ARGS = '--use-angle=d3d11-warp --ignore-gpu-blocklist --enable-unsafe-swiftshader'
-  } + $More
+  }
+  foreach ($word in $More.Keys) { $words[$word] = $More[$word] }
   foreach ($word in $words.Keys) { Set-Item "env:RIVERMERE_$word" $words[$word] }
   $began = Get-Date
   $run = Start-Process $game -PassThru
@@ -107,7 +110,7 @@ if ($update) {
   Play 'kept' 'win/kept.js'
 }
 Play 'game' 'win/test.js'
-Play 'again' 'win/again.js' @{ CRASH = '1' }
+Play 'again' 'win/again.js' @{ CRASH = '1'; QUERY = '&debug=1&seed=7' }
 
 # ---- as a player starts it: no test, no help. Without a graphics chip the game can only say so here, but the window is the real one
 $first = Start-Process $game -PassThru
