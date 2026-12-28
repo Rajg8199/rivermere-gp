@@ -1,7 +1,10 @@
-### New in 1.0.1
+### New in 1.0.2
 
-- The game needs less graphics memory: about a third less on a computer once you have driven a few circuits, and less than half on a phone.
-- When the computer has to restart its graphics, the game now starts again by itself with your choices kept. Before, a race could go on without a picture.
+- Much lighter: the game no longer draws what nobody can see. Laptops with a weaker graphics chip run it far more smoothly, and it looks the same.
+- An even rhythm on screens with 90, 120 or 144 pictures a second. A computer that cannot manage 60 now gets an even 30 instead of a jerky 45.
+- Strong computers draw up to 4K by themselves, on a Full HD screen too.
+- The sound needs about half the work, which helps against crackling on a busy computer, and it comes back after an interruption.
+- When a mirror breaks off, its glass goes with it.
 
 You can install it over the old version. Your career and your best laps stay.
 
