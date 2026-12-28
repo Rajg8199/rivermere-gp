@@ -60,14 +60,17 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
   for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { if (grip && performance.now() - grip[3] > 80) speed = 0; grip = null; }); all('button', turn).forEach((b, i) => { b.onclick = () => { speed = 0; hand += i ? N / 8 : -N / 8; }; });
 }
 
-// ---- the circuits: one open at a time, also in browsers that do not know that by themselves
+// ---- the circuits: one open at a time, also in browsers that do not know that by themselves. Their pictures are fetched when the reader comes near, so that none has to be waited for
+if (!frugal) before($('.places'), 0.75, () => { for (const i of all('.places img')) i.loading = 'eager'; });
 for (const d of all('.places details')) {
   const s = $('summary', d); let was = null; s.addEventListener('click', () => { was = s.getBoundingClientRect().top; });
   d.addEventListener('toggle', () => {
   if (!d.open) return; for (const o of all('.places details[open]')) if (o !== d) o.open = false;
   // the row that was pressed stays under the pointer, although the picture above it has gone. Then the page glides on, if that is needed to see the new picture whole
   if (was !== null) { scrollBy({ top: s.getBoundingClientRect().top - was, behavior: 'instant' }); was = null; const r = d.getBoundingClientRect(), more = Math.min(r.bottom + 24 - innerHeight, r.top - 84); if (more > 4) scrollBy({ top: more, behavior: still.matches ? 'instant' : 'smooth' }); } if (still.matches) return; const line = $('.view div svg', d), img = $('img', d);
-  img.animate([{ clipPath: 'polygon(0 0, 0 0, -12.45% 100%, 0 100%)' }, { clipPath: 'polygon(0 0, 100% 0, 87.55% 100%, 0 100%)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }); line.animate([{ strokeDasharray: '1100', strokeDashoffset: '1100' }, { strokeDasharray: '1100', strokeDashoffset: '0' }], { duration: 1100, easing: 'cubic-bezier(.4,0,.2,1)' });
+  // a picture that is still on its way comes in when it has arrived
+  const wipe = () => { img.style.opacity = ''; img.animate([{ clipPath: 'polygon(0 0, 0 0, -12.45% 100%, 0 100%)' }, { clipPath: 'polygon(0 0, 100% 0, 87.55% 100%, 0 100%)' }], { duration: 650, easing: 'cubic-bezier(.2,.8,.2,1)' }); }; if (img.complete && img.naturalWidth) wipe(); else { img.style.opacity = 0; img.loading = 'eager'; img.addEventListener('load', wipe, { once: true }); }
+  line.animate([{ strokeDasharray: '1100', strokeDashoffset: '1100' }, { strokeDasharray: '1100', strokeDashoffset: '0' }], { duration: 1100, easing: 'cubic-bezier(.4,0,.2,1)' });
   });
 }
 
