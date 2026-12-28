@@ -1,10 +1,11 @@
-### New in 1.0.2
+### New in 1.0.3
 
-- Much lighter: the game no longer draws what nobody can see. Laptops with a weaker graphics chip run it far more smoothly, and it looks the same.
-- An even rhythm on screens with 90, 120 or 144 pictures a second. A computer that cannot manage 60 now gets an even 30 instead of a jerky 45.
-- Strong computers draw up to 4K by themselves, on a Full HD screen too.
-- The sound needs about half the work, which helps against crackling on a busy computer, and it comes back after an interruption.
-- When a mirror breaks off, its glass goes with it.
+- **The race no longer stops when the red lights go out.** On many computers the sound card runs at another speed than the game expected. The sound then failed, and the picture stood still with it. If that happened to you, this version is for you.
+- There is sound on every computer now.
+- A sound or a picture that fails can no longer hold up a race.
+- On a slow computer the race keeps real time instead of running in slow motion.
+
+New in 1.0.2: the game is much lighter, runs in an even rhythm on fast screens, and strong computers draw up to 4K by themselves.
 
 You can install it over the old version. Your career and your best laps stay.
 
