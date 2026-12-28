@@ -23,6 +23,7 @@ http.createServer(async (q, r) => {
   const u = new URL(q.url, 'http://localhost'), body = async () => { const l = []; for await (const c of q) l.push(c); return Buffer.concat(l).toString(); }, who = u.searchParams.get('who') || 'game'; try {
     if (u.pathname === '/play/') return r.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=0, must-revalidate' }).end(html());
     if (u.pathname === '/say') { say(await body()); return r.writeHead(204).end(); }
+    if (u.pathname === '/photo') { const l = []; for await (const c of q) l.push(c); fs.mkdirSync('shots', { recursive: true }); fs.writeFileSync(`shots/${(process.env.PHONE_NAME || 'phone')}-${(u.searchParams.get('name') || 'x').replace(/\W/g, '')}.jpg`, Buffer.concat(l)); say('photo ' + u.searchParams.get('name')); return r.writeHead(204).end(); }
     if (u.pathname === '/next') { waiting[who].push(r); setTimeout(() => { if (!r.writableEnded) { waiting[who] = waiting[who].filter(w => w !== r); r.writeHead(204).end(); } }, 8000); return give(who); }
     if (u.pathname === '/answer') { const a = await body(), f = asked.get(u.searchParams.get('id')); f?.(a); return r.writeHead(204).end(); }
     // from the test: run this in the page, and tell me what came out

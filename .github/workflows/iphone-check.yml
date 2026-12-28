@@ -13,8 +13,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund && npm run build && mkdir pages && cp dist/rivermere-gp.html pages/new.html
-      - name: The version from midday on 28 December
-        run: git checkout 2785a5f -- src build.mjs web assets && npm run build && cp dist/rivermere-gp.html pages/old.html && ls -la pages
       - uses: actions/upload-artifact@v4
         with: { name: pages, path: pages }
   iphone:
@@ -28,7 +26,6 @@ jobs:
         include:
           - { name: ios27-chrome, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: new, only: test1Chrome }
           - { name: ios27-safari, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: new, only: test3Safari }
-          - { name: ios27-midday, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: old, only: test1Chrome }
           - { name: ios26-chrome, mac: macos-26, ios: '26', phone: 'iPhone 17e', page: new, only: test1Chrome }
           - { name: ios18-chrome, mac: macos-15, ios: '18', phone: 'iPhone 16e', page: new, only: test1Chrome }
     steps:
@@ -46,7 +43,7 @@ jobs:
       - name: Play
         run: |
           node test/phone/serve.mjs pages/${{ matrix.page }}.html & sleep 2; mkdir -p shots
-          (i=0; while [ $i -lt 200 ]; do i=$((i+1)); xcrun simctl io "$PHONE" screenshot --type=jpeg "shots/$(printf %03d $i)-$(date +%M%S).jpg" >/dev/null 2>&1; sleep 4; done) &
+          (i=0; while [ $i -lt 200 ]; do i=$((i+1)); xcrun simctl io "$PHONE" screenshot --type=jpeg "shots/$(printf %03d $i)-$(date +%M%S).jpg" >/dev/null 2>&1; sleep 20; done) &
           cd test/phone && (xcodebuild test-without-building -project Phone.xcodeproj -scheme Thumbs -destination "id=$PHONE" -derivedDataPath /tmp/built -only-testing:Thumbs/Thumbs/${{ matrix.only }} > /tmp/test.txt 2>&1 || true); tail -25 /tmp/test.txt
       - name: Pictures
         if: always()
