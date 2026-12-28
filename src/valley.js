@@ -80,7 +80,7 @@ const tar = kind => texture(256, 1024, (g, w, h) => { const R = rng(kind === 'fa
 
 export class Valley {
   constructor(plan, c) {
-    Object.assign(this, c); this.plan = plan; this.R = rng(1889); this.fans = []; this.shore = plan.shore; const { mat } = this; this.paint = mat('painted', () => BOATS.painted('painted')); this.dull = mat('outdoors', () => BOATS.painted('outdoors', false, { kind: 'solid' })); this.fine = []; this.many = (g, m, l, o = {}) => { const made = ST.copies(this.root, g, m, l, o); if (o.far) for (const im of made) this.fine.push([im, o.far]); return made; };
+    Object.assign(this, c); this.plan = plan; this.R = rng(1889); this.fans = []; this.shore = plan.shore; const { mat } = this; this.paint = mat('painted', () => BOATS.painted('painted')); this.dull = mat('outdoors', () => BOATS.painted('outdoors', false, { kind: 'solid' })); this.fine = []; this.many = (g, m, l, o = {}) => { const made = ST.copies(this.root, g, m, l, o); if (o.far) for (const im of made) im.userData.sees = o.far / 935; return made; };
     this.stone = mat('cliff', () => { const m = std({ name: 'cliff', vertexColors: true, roughness: 0.95 }); m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nfloat stoneH=0.;').replace('#include <map_fragment>', STONE).replace('#include <normal_fragment_maps>', RELIEF); }; return weatherize(m); });
     const tools = { ...c, plan, paint: this.paint, dull: this.dull, many: this.many, folk: this.fans, wet: (x, z) => this.segD(x, z) }; this.town = new Village(tools); this.camp = new Camp({ ...tools, town: this.town });
   }

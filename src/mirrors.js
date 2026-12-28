@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { W } from './sky.js';
+import { look } from './pieces.js';
 // The two mirrors of the player's car. A small camera above the rear wing looks back; its picture is flipped, and each mirror shows the half on its own side.
 const HALF = 0.46, WIDE = 768, TALL = 100, V3 = THREE.Vector3, P = new V3(), Q = new V3();
 export class Mirrors {
@@ -10,7 +11,7 @@ export class Mirrors {
   }
   // hide: what is too fine to be seen in so small a picture
   render(r, scene, v, hide) {
-    if (this.root.parent !== v.shell) v.shell.add(this.root); this.root.visible = true; if (this.n++ % 2 && !this.fresh) return; this.fresh = false; const c = this.cam, m = v.root.matrixWorld, was = [r.getRenderTarget(), r.shadowMap.autoUpdate, W.uSSR.value]; c.position.copy(P.set(-2.42, 1.14, 0).applyMatrix4(m)); c.up.set(0, 1, 0); c.lookAt(Q.set(-32, 0.75, 0).applyMatrix4(m)); c.updateMatrixWorld();
+    if (this.root.parent !== v.shell) v.shell.add(this.root); this.root.visible = true; if (this.n++ % 2 && !this.fresh) return; this.fresh = false; const c = this.cam, m = v.root.matrixWorld, was = [r.getRenderTarget(), r.shadowMap.autoUpdate, W.uSSR.value]; c.position.copy(P.set(-2.42, 1.14, 0).applyMatrix4(m)); c.up.set(0, 1, 0); c.lookAt(Q.set(-32, 0.75, 0).applyMatrix4(m)); c.updateMatrixWorld(); look(c, TALL);
     const off = hide.filter(o => o?.visible); for (const o of off) o.visible = false; this.root.visible = false; r.shadowMap.autoUpdate = false; W.uSSR.value = 0; r.setRenderTarget(this.rt); r.clear(); r.render(scene, c); r.setRenderTarget(was[0]); r.shadowMap.autoUpdate = was[1]; W.uSSR.value = was[2]; for (const o of off) o.visible = true; this.root.visible = true;
   }
   rest() { this.root.visible = false; this.fresh = true; }

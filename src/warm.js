@@ -20,7 +20,7 @@ export class Warm {
   get lost() { return this.r.getContext().isContextLost(); }
   get left() { let n = 0; for (const p of this.r.info.programs) if (!p.isReady()) n++; return n; }
   // one thing of each kind whose program has not been asked for yet
-  fresh(scene, most = 1e9) { const l = [], seen = new Map(); scene.traverse(o => { if (!drawn(o) || !o.material || l.length >= most) return; const k = kind(o); for (const m of skins(o)) { let s = seen.get(m); if (!s) seen.set(m, s = new Set(this.asked.get(m))); if (!s.has(k)) { s.add(k); if (l.at(-1) !== o) l.push(o); } } }); return l; }
+  fresh(scene, most = 1e9) { const l = [], seen = new Map(); scene.traverse(o => { if (!drawn(o) || !o.material || l.length >= most || !(o.layers.mask & 1)) return; /* what only the sun sees needs no program of its own */ const k = kind(o); for (const m of skins(o)) { let s = seen.get(m); if (!s) seen.set(m, s = new Set(this.asked.get(m))); if (!s.has(k)) { s.add(k); if (l.at(-1) !== o) l.push(o); } } }); return l; }
   // asks for the program of one thing, as it is needed to draw it into `to`: programs for the screen itself differ from those for a picture that is worked on
   ask(o, scene, cam, to) {
     const r = this.r, was = r.getRenderTarget(); r.setRenderTarget(to); try { r.compile(o, cam, scene); } finally { r.setRenderTarget(was); }
@@ -40,8 +40,8 @@ export class Warm {
   // shows them to the chip, a few in each picture instead of everything at once: their shapes and paintings are sent over, and whatever else is only done on first sight is done
   async reveal(list, scene, cam, to, tell = () => {}) {
     const r = this.r; let i = 0, step = 2; while (i < list.length && !this.lost) {
-      const t = now(), some = new Set(list.slice(i, i + step)), back = [], hid = [], had = []; for (const o of some) if (o.castShadow) { had.push([o, Object.hasOwn(o, 'onBeforeShadow') && o.onBeforeShadow]); o.onBeforeShadow = look; } scene.traverse(o => { if (!drawn(o)) return; back.push([o, o.layers.mask, o.frustumCulled]); if (some.has(o)) o.frustumCulled = false; else o.layers.mask = 0; }); for (const o of some) for (let p = o; p; p = p.parent) if (!p.visible) { hid.push(p); p.visible = true; }
-      const was = r.getRenderTarget(); r.setRenderTarget(to); try { r.render(scene, cam); } finally { r.setRenderTarget(was); for (const [o, mask, cull] of back) { o.layers.mask = mask; o.frustumCulled = cull; } for (const p of hid) p.visible = false; for (const [o, f] of had) if (f) o.onBeforeShadow = f; else delete o.onBeforeShadow; }
+      const t = now(), some = new Set(list.slice(i, i + step)), back = [], hid = [], had = [], none = []; for (const o of some) if (o.castShadow) { had.push([o, Object.hasOwn(o, 'onBeforeShadow') && o.onBeforeShadow]); o.onBeforeShadow = look; } scene.traverse(o => { if (!drawn(o)) return; back.push([o, o.layers.mask, o.frustumCulled]); if (some.has(o)) { o.frustumCulled = false; if (o.isInstancedMesh && !o.count) { o.count = 1; none.push(o); } } else o.layers.mask = 0; }); for (const o of some) for (let p = o; p; p = p.parent) if (!p.visible) { hid.push(p); p.visible = true; }
+      const was = r.getRenderTarget(); r.setRenderTarget(to); try { r.render(scene, cam); } finally { r.setRenderTarget(was); for (const [o, mask, cull] of back) { o.layers.mask = mask; o.frustumCulled = cull; } for (const p of hid) p.visible = false; for (const o of none) o.count = 0; for (const [o, f] of had) if (f) o.onBeforeShadow = f; else delete o.onBeforeShadow; }
       for (const o of some) for (const m of skins(o)) { const p = r.properties.get(m).currentProgram; if (p) this.shown.add(p); if (o.castShadow) this.shades.add(shade(o, m)); } i += step; const ms = now() - t; step = ms < SLICE ? Math.min(12, step + 2) : ms > 90 ? 1 : step; tell(Math.min(1, i / list.length)); await breathe();
     }
   }
