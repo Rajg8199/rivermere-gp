@@ -1,5 +1,5 @@
 // Keeps the last version of the game on the device, so that it also starts without a connection. With one, the newest version always comes first.
-const BOX = 'rivermere-gp-1', OWN = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], PATIENCE = 6000;
+const BOX = 'rivermere-gp-2', OWN = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], PATIENCE = 6000;
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(BOX).then(c => c.addAll(OWN))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(all => Promise.all(all.filter(k => k.startsWith('rivermere-gp-') && k !== BOX).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

@@ -4,7 +4,7 @@
 //   node mac/build.mjs --test   a separate copy that can be driven by a script, for testing (see App.swift)
 import { execFile } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { fileURLToPath } from 'url'; import { promisify } from 'util';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), test = process.argv.includes('--test'), run = async (cmd, ...a) => (await promisify(execFile)(cmd, a, { cwd: root, maxBuffer: 1e8 })).stdout;
-const VERSION = '1.0', OLDEST = '14.0', name = 'Rivermere GP', id = test ? 'games.rivermere.gp.test' : 'games.rivermere.gp', tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rivermere-')), app = path.join(tmp, name + '.app'), inside = (...p) => path.join(app, 'Contents', ...p);
+const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version, OLDEST = '14.0', name = 'Rivermere GP', id = test ? 'games.rivermere.gp.test' : 'games.rivermere.gp', tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rivermere-')), app = path.join(tmp, name + '.app'), inside = (...p) => path.join(app, 'Contents', ...p);
 for (const d of ['MacOS', 'Resources']) fs.mkdirSync(inside(d), { recursive: true });
 
 // the game: one page with everything in it

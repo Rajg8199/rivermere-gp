@@ -1,8 +1,8 @@
 # Rivermere GP
 
-A 3D formula racing game for Windows, Mac, Android and iPhone. It runs in the browser, can be installed like an app, and also comes as a Mac app. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
+A 3D formula racing game for Windows, Mac, Android and iPhone. It runs in the browser, and there are small apps for Windows and the Mac. Cars, circuits, engine sounds and music are all made in code, so the whole game is a single HTML file of about 2.5 MB that also works offline.
 
-**[Play it in your browser](https://rivermere-gp.vercel.app)**
+**[See the film and download the game](https://rivermere-gp.vercel.app)** or **[play it in your browser](https://rivermere-gp.vercel.app/play/)**
 
 ![Racing at Rivermere at sunset](docs/race.jpg)
 
@@ -80,7 +80,7 @@ Every race pays prize money. Spend it on your own car:
 
 ## On your device
 
-Open **[rivermere-gp.vercel.app](https://rivermere-gp.vercel.app)** in a current browser. To keep it as an app, with its own icon, the whole screen and no need for a connection:
+Open **[rivermere-gp.vercel.app/play](https://rivermere-gp.vercel.app/play/)** in a current browser. To keep it as an app, with its own icon, the whole screen and no need for a connection:
 
 | Device | How |
 | --- | --- |
@@ -103,7 +103,7 @@ npm run build
 
 Then open `dist/rivermere-gp.html` in a browser.
 
-While changing the code, `npm run dev` serves the game at http://localhost:5188 and rebuilds it every time the page is reloaded.
+While changing the code, `npm run dev` serves the game at http://localhost:5188 and rebuilds it every time the page is reloaded. `node site/build.mjs --serve` shows the website with the game under `/play/` at http://localhost:5190.
 
 ### Mac app
 
@@ -168,7 +168,7 @@ Runs the driving, rivals, race rules, career, garage, sound, music and scenery c
 | `challenge.js`, `photo.js`, `keys.js` | Challenge links, photo mode and your own keys |
 | `shell.js`, `touch.js`, `install.js` | Phones: lying on their side, thumbs, and installing the game |
 
-`web` holds what a web server needs for installing the game, `mac` the Mac app, `win` the Windows app and `test` the tests.
+`site` is the website, `web` holds what a web server needs for installing the game, `mac` the Mac app, `win` the Windows app and `test` the tests.
 
 ## Credits
 

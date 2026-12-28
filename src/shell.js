@@ -3,7 +3,7 @@
 // 2. on phones it makes the game lie on its side, however the phone is held and even when its rotation is locked: the page puts itself into a frame and turns that frame.
 // The game inside only ever sees a wide window, so nothing else has to know about it.
 (() => {
-  const q = new URLSearchParams(location.search), first = window.top === window, web = /^https?:$/.test(location.protocol), head = document.head; let frame = null;
+  const q = new URLSearchParams(location.search), first = window.top === window, web = /^https?:$/.test(location.protocol) && !/\.example$/.test(location.hostname) /* the address inside the Windows app, where there is nothing to install */, head = document.head; let frame = null;
   const tell = () => { for (const w of [window, frame?.contentWindow]) w?.dispatchEvent(new Event('rivermere:install')); };
   if (web && first) {
     for (const [rel, href] of [['manifest', 'manifest.webmanifest'], ['icon', 'icon-192.png'], ['apple-touch-icon', 'apple-touch-icon.png']]) { const l = document.createElement('link'); l.rel = rel; l.href = href; head.append(l); }

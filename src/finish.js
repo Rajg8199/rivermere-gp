@@ -23,6 +23,8 @@ const ENLARGE = `varying vec2 u; uniform sampler2D t; uniform vec4 size; uniform
 const SHARPEN = `varying vec2 u; uniform sampler2D t; uniform float amount,time,film; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453); }
   void main(){ ivec2 p=ivec2(gl_FragCoord.xy), M=textureSize(t,0)-1; vec3 e=texelFetch(t,p,0).rgb, b=texelFetch(t,clamp(p+ivec2(0,-1),ivec2(0),M),0).rgb, d=texelFetch(t,clamp(p+ivec2(-1,0),ivec2(0),M),0).rgb, f=texelFetch(t,clamp(p+ivec2(1,0),ivec2(0),M),0).rgb, k=texelFetch(t,clamp(p+ivec2(0,1),ivec2(0),M),0).rgb;
     vec3 lo=min(min(b,d),min(f,k)), hi=max(max(b,d),max(f,k)), a=min(lo,e)/max(4.*hi,1e-4), z=(1.-max(hi,e))/min(4.*lo-4.,vec3(-1e-4)), l=max(-a,z); float w=max(-.1875,min(max(l.r,max(l.g,l.b)),0.))*amount; gl_FragColor=vec4((w*(b+d+f+k)+e)/(4.*w+1.)+(h(u*1.7)-.5)*.018*film,1.); }`;
+// for the shaders of whatever lies in front of the scene: the colour of a point with the soft shade on it. at: its place from 0 to 1
+export const LAY = 'uniform sampler2D tAO; uniform float uSoft; vec3 lit(vec3 c,vec2 at){ return uSoft>.01?c*mix(1.,textureLod(tAO,at,0.).r,uSoft*(1.-.55*smoothstep(.5,2.5,dot(c,vec3(.33))))):c; }';
 export class Finish extends Pass {
   constructor(view, main) {
     super(); this.view = view; this.main = main; this.needsSwap = false; this.shade = true; this.glow = true; const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, ...o });
@@ -70,9 +72,14 @@ export class Finish extends Pass {
   blit(r, q, to) { r.setRenderTarget(to); q.render(r); }
   // everything it draws, and whether that goes straight to the screen, see warm.js
   get parts() { return [...[this.mAO, this.mBlur, this.mDown, this.mUp, this.out, this.mSharp].map(q => [q._mesh, false]), [this.mSharp._mesh, true], [this.mWide._mesh, true]]; }
+  // The soft shade in corners and under cars belongs to the scene itself. Smoke, spray and the blur of a lens lie in front of it, so the first of them lays it on (see LAY); laid on last, it would draw the outlines of hidden cars onto the smoke.
+  // Gives its strength, 0 when there is none or when it is on already
+  occlude(r) {
+    const depth = this.main().depthTexture; if (this.laid || !this.shade || !depth) return 0; const { D, view } = this, cam = view.cam, P = cam.projectionMatrix.elements, B = this.mBlur.material.uniforms, old = r.autoClear, was = r.getRenderTarget(); r.autoClear = false;
+    D.tDepth.value = depth; D.uClip.value.set(cam.near, cam.far); D.uRay.value.set(1 / P[0], 1 / P[5], P[8], P[9]); D.uScale.value = P[5] * this.h / 2; this.blit(r, this.mAO, this.ao[0]); B.tAO.value = this.ao[0].texture; B.uDir.value.set(1, 0); this.blit(r, this.mBlur, this.ao[1]); B.tAO.value = this.ao[1].texture; B.uDir.value.set(0, 1); this.blit(r, this.mBlur, this.ao[0]); r.autoClear = old; r.setRenderTarget(was); return this.uniforms.shade.value;
+  }
   render(r, write, read) {
-    const { D, uniforms: U, view } = this, cam = view.cam, P = cam.projectionMatrix.elements, depth = this.main().depthTexture, old = r.autoClear; r.autoClear = false; U.expo.value = r.toneMappingExposure; const shade = this.shade && depth ? U.shade.value : 0;
-    if (shade) { D.tDepth.value = depth; D.uClip.value.set(cam.near, cam.far); D.uRay.value.set(1 / P[0], 1 / P[5], P[8], P[9]); D.uScale.value = P[5] * this.h / 2; this.blit(r, this.mAO, this.ao[0]); const B = this.mBlur.material.uniforms; B.tAO.value = this.ao[0].texture; B.uDir.value.set(1, 0); this.blit(r, this.mBlur, this.ao[1]); B.tAO.value = this.ao[1].texture; B.uDir.value.set(0, 1); this.blit(r, this.mBlur, this.ao[0]); }
+    const { uniforms: U } = this, shade = this.occlude(r), old = r.autoClear; this.laid = false; r.autoClear = false; U.expo.value = r.toneMappingExposure;
     if (this.glow) { const A = this.mDown.material.uniforms, B = this.mUp.material.uniforms; let src = read; this.down.forEach((t, i) => { A.t.value = src.texture; A.px.value.set(1 / src.width, 1 / src.height); A.first.value = i ? 0 : 1; this.blit(r, this.mDown, t); src = t; }); for (let i = 4; i >= 0; i--) { B.t.value = src.texture; B.o.value = this.down[i].texture; B.px.value.set(1 / src.width, 1 / src.height); this.blit(r, this.mUp, this.up[i]); src = this.up[i]; } }
     const was = U.shade.value; U.shade.value = shade; U.tScene.value = read.texture; U.tAO.value = this.ao[0].texture; U.tGlow.value = this.up[0].texture; const s = U.strength.value; if (!this.glow) U.strength.value = 0; this.blit(r, this.out, this.flat); U.strength.value = s; U.shade.value = was;
     // sharpened first, at the size it was drawn, then enlarged straight onto the screen: one big step instead of two

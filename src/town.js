@@ -38,7 +38,7 @@ export class Town {
   // shops round the foot of a modern block
   foot(x, z, w, d, h, y, q) { const m = new THREE.Matrix4().setPosition(x, y, z); if (q.d < 260) { this.walls(m, w + 0.36, d + 0.36, 0, SHOP, 45.6, SHOP, 'shops', (this.R() * 8 | 0) / 8); this.put(this.B(w + 1.4, 0.3, d + 1.4, 0, SHOP + 0.05, 0), m, 'white'); } this.blocks.push({ x, z, w, d, h, y, q }); }
 
-  build() { this.roads(); this.awnings(); this.roofs(); this.squares(); this.kerbside(); this.traffic(); ST.walkers(this.root, this.folk, this.mat); }
+  *build() { this.roads(); yield; this.awnings(); yield; this.roofs(); yield; this.squares(); yield; this.kerbside(); yield; this.traffic(); yield; ST.walkers(this.root, this.folk, this.mat); yield; }
   // which stretches of street are open to traffic
   roads() {
     const { T } = this, x0 = Math.min(...T.x) - 300, x1 = Math.max(...T.x) + 300, z0 = Math.min(...T.z) - 60, z1 = Math.max(...T.z) + 300, I = v => Math.floor(v / CELL), nodes = [], at = new Map(), edges = []; for (let i = I(x0); i <= I(x1); i++) for (let j = I(z0); j <= I(z1); j++) { const x = (i + 0.5) * CELL, z = (j + 0.5) * CELL; if (!this.open(x, z)) continue; at.set(i + ',' + j, nodes.length); nodes.push({ x, z, y: this.surface(x, z) + 0.04, i, j, out: [] }); }

@@ -85,7 +85,7 @@ export class Valley {
     const tools = { ...c, plan, paint: this.paint, dull: this.dull, many: this.many, folk: this.fans, wet: (x, z) => this.segD(x, z) }; this.town = new Village(tools); this.camp = new Camp({ ...tools, town: this.town });
   }
   set(px, pz, o = {}) { const [x, z] = this.plan.W([px, pz]); return { x, z, y: this.surface(x, z), ...o }; }
-  build() { this.water(); this.crags(); this.fall(); this.roads(); this.town.build(); this.line(); this.summit(); this.camp.build(); this.meadows(); this.cars(); this.sky(); this.town.finish(); ST.walkers(this.root, this.fans, this.mat); }
+  *build() { this.water(); yield; this.crags(); yield; this.fall(); yield; this.roads(); yield; yield* this.town.build(); yield; this.line(); yield; this.summit(); yield; yield* this.camp.build(); yield; this.meadows(); yield; this.cars(); yield; this.sky(); yield; this.town.finish(); yield; ST.walkers(this.root, this.fans, this.mat); yield; }
 
   // ---- the lake, deep green in the middle and turquoise along the shore
   water() {

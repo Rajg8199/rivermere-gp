@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeSun } from './sun.js';
+import { LEAN } from './tex.js';
 import { clamp, lerp, smooth } from './spec.js';
 // Light, sky and air for every mix of time and weather, plus the shared controls that make each surface wet, snowy or floodlit.
 export const SUN = new THREE.Vector3(-0.72, 0.4, 0.52).normalize(); // where the main light comes from; at night, the floodlights
@@ -103,7 +104,7 @@ export class Atmosphere {
     // the sky is drawn once into a panorama, in small tiles so slow graphics chips stay responsive; it then costs nothing during a race. In rain the storm hides all of it
     const r = this.r, old = r.toneMapping, rt = this.rt, w = this.w, h = this.h; r.toneMapping = THREE.NoToneMapping; rt.scissorTest = true; for (let i = 0; i < (rain ? 0 : 16); i++) { rt.scissor.set(i * w / 16, 0, w / 16, h); r.setRenderTarget(rt); r.render(this.baker, this.flat); r.getContext().flush(); } rt.scissorTest = false; r.setRenderTarget(null);
     this.disc.value = o || night ? 0 : 1; W.uNight.value = night ? 1 : 0; const land = snow ? [0.72, 0.75, 0.8] : theme === 'desert' ? [0.5, 0.42, 0.32] : theme === 'city' ? [0.34, 0.34, 0.35] : [0.35, 0.36, 0.33], dim = night ? 0.06 : o ? 0.75 : 1; this.ground.value.set(...land.map(v => v * dim));
-    this.kind = sky; this.dark = this.near = 0; const was = [this.env, this.envB]; this.env = rain ? null : this.pm.fromScene(this.envScene, 0, 0.1, 10, { size: 512 }); this.envB = this.stormy ? this.brew(time, land, night, theme) : null; W.uStormEnv.value = this.envB?.texture || null; for (const e of was) e?.dispose(); r.toneMapping = old; const S = this.scene; S.environment = (this.env || this.envB).texture;
+    this.kind = sky; this.dark = this.near = 0; const was = [this.env, this.envB]; this.env = rain ? null : this.pm.fromScene(this.envScene, 0, 0.1, 10, { size: LEAN ? 256 : 512 }); this.envB = this.stormy ? this.brew(time, land, night, theme) : null; W.uStormEnv.value = this.envB?.texture || null; for (const e of was) e?.dispose(); r.toneMapping = old; const S = this.scene; S.environment = (this.env || this.envB).texture;
     const cut = o && !night ? o.power : 1; this.sun.color.set(o && !night ? 0xe6ecf4 : t.light); this.sun.intensity = t.power * (o && night ? 0.85 : cut); this.hemi.color.set(o && !night ? 0xd5dde6 : t.hemi[0]); this.hemi.groundColor.set(snow ? (night ? 0x5a6478 : 0xc8d2de) : t.hemi[1]); this.hemi.intensity = t.hemi[2] * (o ? o.hemi : 1); S.environmentIntensity = t.env * (o ? 1.15 : 1);
     this.hemi0 = this.hemi.intensity; const air = o ? [...o.air] : rain ? [45, 1000] : sky === 'mixed' ? [t.air[0] * 0.8, t.air[1] * 0.85] : t.air, tint = o ? o[time].hor.map((v, i) => v * (night ? 0.8 : 0.92) + (night ? U.town.value.getComponent(i) * 0.25 : 0)) : theme === 'desert' && !night ? mix3(t.fog, [0.82, 0.70, 0.55], 0.5) : t.fog; S.fog.color.setRGB(...tint); S.fog.near = air[0]; S.fog.far = air[1] * (theme === 'alpine' && !o && !rain ? 1.5 : 1); this.clear = { near: S.fog.near, far: S.fog.far };
     r.toneMappingExposure = t.exposure * (snow && !night ? 0.86 : 1); this.flare = o || rain ? 0 : t.flare; this.bloom = t.bloom * ((o || rain) && night ? 1.15 : 1); this.time = time; const a = night ? 0.34 : time === 'sunset' ? 0.82 : 1; W.uAmb.value.setRGB(...(o ? [a * 0.86, a * 0.9, a * 0.95] : time === 'sunset' ? [a * 1.06, a * 0.94, a * 0.82] : [a, a, a * 1.02]));
@@ -116,7 +117,7 @@ export class Atmosphere {
     S.sHor.value.set(...B.hor); S.sZen.value.set(...B.zen); S.sLit.value.set(...B.lit); S.sTown.value.set(...town); S.sunOut.value = 0; W.uStormE.value = B.env; W.uFogB.value.setRGB(...B.hor.map((v, i) => v * (night ? 0.8 : 0.92) + town[i] * 0.25));
     this.gloomy = { ...B, ground: V(...land.map(v => v * (night ? 0.05 : 0.38))), tint: new THREE.Color(B.tint) }; const g = this.ground.value.clone(); this.ground.value.copy(this.gloomy.ground); W.uGloom.value = 1; W.uFront.value.set(w.x, w.z, 99, -99);
     // always the same, evenly dark cloud: the light must not depend on which patch happened to be overhead just now
-    S.slide.value.set(0.31, 0.47, 0.13, 0.72); S.patchy.value = 0; const env = this.pm.fromScene(this.envScene, 0, 0.1, 10, { size: 512 }); S.patchy.value = 1; this.ground.value.copy(g); return env;
+    S.slide.value.set(0.31, 0.47, 0.13, 0.72); S.patchy.value = 0; const env = this.pm.fromScene(this.envScene, 0, 0.1, 10, { size: LEAN ? 256 : 512 }); S.patchy.value = 1; this.ground.value.copy(g); return env;
   }
   // slides the storm across the sky and takes the light down with it, every frame. front: the storm's edges from the forecast; in rain it stays overhead
   weather(front, cam, time) {

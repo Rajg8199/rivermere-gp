@@ -45,10 +45,10 @@ export class UI {
     for (const c of race.cars) { const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'), d = document.createElement('span'); b.textContent = c.code; li.append(a, badge(TEAMS[c.team].ui), b, d); if (c.isPlayer) li.className = 'me'; ol.append(li); this.rows.set(c, li); } this.slow = 9; $('gMode').textContent = race.manual ? 'rpm, manual' : 'rpm';
     for (const e of this.secs) { e.className = ''; e.lastChild.textContent = ''; } for (const id of ['drift', 'spotL', 'spotR', 'pit', 'flag', 'radio']) this.hide(id, true);
   }
-  // How many names there is room for, between the top of the screen and the map. A long list gets lower rows first
+  // How many names there is room for, between the top of the screen and the map, with three lines from the engineer in between. A long list gets lower rows first, and so does a low window
   fitTower() {
     const tall = innerHeight, touch = document.body.classList.contains('touching'), n = this.solo ? 0 : this.race.cars.length; if (this.high === tall && this.wasTouch === touch) return; this.high = tall; this.wasTouch = touch;
-    this.rowH = touch ? 19 : n > 14 ? 21 : n > 10 ? 23 : 27; this.shown = Math.min(n, touch ? (tall < 430 ? 5 : 8) : Math.max(8, Math.floor((tall - 350) / this.rowH))); const s = $('hud').style; s.setProperty('--n', this.shown); s.setProperty('--h', this.rowH + 'px');
+    this.rowH = touch ? 19 : n > 14 || tall < 592 ? 21 : n > 10 ? 23 : 27; this.shown = Math.min(n, touch ? (tall < 430 ? 5 : 8) : Math.max(6, Math.floor((tall - 376) / this.rowH))); const s = $('hud').style; s.setProperty('--n', this.shown); s.setProperty('--h', this.rowH + 'px');
   }
   // the names in order. If they do not all fit, the first three stay, and below them come the cars around the player
   tower(order, me, fill) {

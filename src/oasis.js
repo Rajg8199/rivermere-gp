@@ -72,7 +72,7 @@ export class Oasis {
   front() { const s = p => { const [x, z] = this.W(p); this.shore.dist(x, z, 90); return this.shore.s; }; let a = s([104, 432]), b = s([-158, 432]); if (b < a) b += this.shore.L; return [a, b]; }
   set(px, pz, o = {}) { const [x, z] = this.W([px, pz]); return { x, z, y: this.surface(x, z), ...o }; }
   tree(x, z, k = 0.9 + this.R() * 0.35, y = this.surface(x, z) - 0.25) { this.palms.push([x, y, z, k, this.R() * 6.283]); }
-  build() { this.water(); this.plots(); this.avenues(); this.strings(); this.farm(); this.town.build(); this.gardens(); this.camp(); this.highways(); this.tunnel(); this.station(); this.fanzone(); this.cars(); this.caravans(); this.drivers(); this.sky(); for (const [x, , z, k] of this.town.palms) if (this.segD(x, z) > 3) this.tree(x, z, k); ST.walkers(this.root, this.folk, this.mat, 'robed', DS.robes); ST.walkers(this.root, this.fans, this.mat); }
+  *build() { this.water(); yield; this.plots(); yield; this.avenues(); yield; this.strings(); yield; this.farm(); yield; yield* this.town.build(); yield; this.gardens(); yield; this.camp(); yield; this.highways(); yield; this.tunnel(); yield; this.station(); yield; this.fanzone(); yield; this.cars(); yield; this.caravans(); yield; this.drivers(); yield; this.sky(); yield; for (const [x, , z, k] of this.town.palms) if (this.segD(x, z) > 3) this.tree(x, z, k); ST.walkers(this.root, this.folk, this.mat, 'robed', DS.robes); yield; ST.walkers(this.root, this.fans, this.mat); yield; }
 
   // ---- the lake, its reeds, and the fountain
   water() {
