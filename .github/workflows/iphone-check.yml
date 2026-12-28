@@ -5,40 +5,52 @@ on:
   push:
     branches: [iphone-check]
 jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund && npm run build && mkdir pages && cp dist/rivermere-gp.html pages/new.html
+      - name: The version from midday on 28 December
+        run: git checkout 2785a5f -- src build.mjs web assets && npm run build && cp dist/rivermere-gp.html pages/old.html && ls -la pages
+      - uses: actions/upload-artifact@v4
+        with: { name: pages, path: pages }
   iphone:
+    needs: pages
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { mac: xcode-27, ios: '27', phone: 'iPhone 17e' }
-          - { mac: macos-26, ios: '26', phone: 'iPhone 17e' }
-          - { mac: macos-15, ios: '18', phone: 'iPhone 16e' }
+          - { name: ios27-chrome, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: new, only: test1Chrome }
+          - { name: ios27-safari, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: new, only: test3Safari }
+          - { name: ios27-midday, mac: xcode-27, ios: '27', phone: 'iPhone 17e', page: old, only: test1Chrome }
+          - { name: ios26-chrome, mac: macos-26, ios: '26', phone: 'iPhone 17e', page: new, only: test1Chrome }
+          - { name: ios18-chrome, mac: macos-15, ios: '18', phone: 'iPhone 16e', page: new, only: test1Chrome }
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: pages, path: pages }
       - name: Start the phone
         run: |
-          xcrun simctl list devices available | grep -E '^--|iPhone' | head -40
           ID=$(xcrun simctl list devices available -j | node -e 'const l = JSON.parse(require("fs").readFileSync(0)).devices, k = Object.keys(l).filter(k => k.includes("iOS-" + process.argv[1] + "-")).sort().reverse(); for (const n of [process.argv[2], "iPhone 16e", "iPhone 17"]) for (const r of k) { const d = l[r].find(d => d.name === n); if (d) { console.log(d.udid); process.exit(); } }' "${{ matrix.ios }}" "${{ matrix.phone }}")
-          echo "PHONE=$ID" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$ID"; (xcrun simctl boot "$ID"; true)
-      - run: npm ci --no-audit --no-fund && npm run build
+          echo "PHONE=$ID" >> "$GITHUB_ENV"; xcrun simctl list devices | grep "$ID"; xcrun simctl boot "$ID" || true; time xcrun simctl bootstatus "$ID" -b | tail -2; uptime
       - name: Build the test
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install -q xcodegen || { curl -sL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/x.zip && unzip -q /tmp/x.zip -d /tmp/x && echo "/tmp/x/xcodegen/bin" >> "$GITHUB_PATH" && export PATH="/tmp/x/xcodegen/bin:$PATH"; }
-          cd test/phone && xcodegen generate && xcodebuild build-for-testing -quiet -project Phone.xcodeproj -scheme Thumbs -destination "id=$PHONE" -derivedDataPath /tmp/built
-      - name: Wait for the phone
-        run: xcrun simctl bootstatus "$PHONE" -b | tail -3
+          curl -sL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o "$RUNNER_TEMP/x.zip" && unzip -q "$RUNNER_TEMP/x.zip" -d "$RUNNER_TEMP/x"
+          cd test/phone && "$RUNNER_TEMP/x/xcodegen/bin/xcodegen" generate && time xcodebuild build-for-testing -quiet -project Phone.xcodeproj -scheme Thumbs -destination "id=$PHONE" -derivedDataPath /tmp/built
       - name: Play
         run: |
-          node test/phone/serve.mjs & sleep 2; mkdir -p shots
-          (i=0; while true; do i=$((i+1)); xcrun simctl io "$PHONE" screenshot --type=jpeg "shots/$(printf %03d $i)-$(date +%M%S).jpg" >/dev/null 2>&1; sleep 4; done) &
-          cd test/phone && xcodebuild test-without-building -project Phone.xcodeproj -scheme Thumbs -destination "id=$PHONE" -derivedDataPath /tmp/built > /tmp/test.txt 2>&1 || true; tail -40 /tmp/test.txt
+          node test/phone/serve.mjs pages/${{ matrix.page }}.html & sleep 2; mkdir -p shots
+          (i=0; while [ $i -lt 200 ]; do i=$((i+1)); xcrun simctl io "$PHONE" screenshot --type=jpeg "shots/$(printf %03d $i)-$(date +%M%S).jpg" >/dev/null 2>&1; sleep 4; done) &
+          cd test/phone && (xcodebuild test-without-building -project Phone.xcodeproj -scheme Thumbs -destination "id=$PHONE" -derivedDataPath /tmp/built -only-testing:Thumbs/Thumbs/${{ matrix.only }} > /tmp/test.txt 2>&1 || true); tail -25 /tmp/test.txt
       - name: Pictures
         if: always()
-        run: for f in shots/*.jpg; do sips -Z 700 -s formatOptions 60 "$f" >/dev/null 2>&1 || true; done; ls shots | wc -l; cp /tmp/test.txt shots/ 2>/dev/null || true; cp phone.log shots/ 2>/dev/null || true
+        run: for f in shots/*.jpg; do sips -Z 700 -s formatOptions 60 "$f" >/dev/null 2>&1 || true; done; ls shots | wc -l; cp /tmp/test.txt phone.log shots/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'iphone-ios${{ matrix.ios }}', path: shots, if-no-files-found: ignore }
+        with: { name: '${{ matrix.name }}', path: shots, if-no-files-found: ignore }
