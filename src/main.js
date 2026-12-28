@@ -285,10 +285,11 @@ async function boot() {
     snd.sky = { rain: v.rain, wet: v.wet, snow: v.snow, storm: view.atm.near, night: view.look[0] === 'night', theme: T.def.theme, ...around(c), sea: view.world.har?.close(view.cam.position) || 0, town: view.world.oas?.close(view.cam.position) || 0, fall: 0 }; { const near = view.world.val || view.world.wod; if (near) Object.assign(snd.sky, near.close(view.cam.position)); } billboard(); snd.wash = view.wash; snd.slow = 0.45 + 0.55 * pace; music.tick(heat(dt || 0.016)); if (pv.on) { pv.update(dt || 0.016); panels.show(); } else if (state !== 'pause' && state !== 'photo') hear(() => snd.update(c, race.cars, view.cam, rig, clamp(stands(), 0, 1), m === 'tour' || pod ? 'menu' : m, dt || 0.016));
   };
   // the other cars of a big grid are made one piece at a time while the menu is open, so that a race does not begin with a wait
-  // the picture is as small as it may get and still comes too late: then it is drawn with less detail, and after that less often, but evenly. A phone remembers the detail for the next visit. Whoever has chosen the detail keeps it
+  // the picture is as small as it may get and still comes too late. First it gets no more points than the screen has, which nobody can see. Then, when it is really slow, less detail, and after that fewer pictures, but evenly.
+  // A phone remembers the detail for the next visit. Whoever has chosen the detail keeps it
   let slowFor = 0; const relief = dt => {
-    const P = view.pace, late = P.beaten; if (!save.steady) return; if (rhythm.rest(dt, late)) march(); if (!late) { slowFor = Math.max(0, slowFor - dt * 2); return; }
-    if ((slowFor += dt) < (P.fps < 12 ? 1.5 : 3.5)) return; slowFor = -2.5; if (save.picked || view.q === 'low') { if (rhythm.slower()) march(); return; }
+    const P = view.pace, last = save.picked || view.q === 'low', late = P.beaten && P.mean > P.goal * (last ? 1.07 : 1.2); if (!save.steady) return; if (rhythm.rest(dt, late)) march(); if (!late) { slowFor = Math.max(0, slowFor - dt * 2); return; }
+    if ((slowFor += dt) < (P.fps < 12 ? 1.5 : 4)) return; slowFor = -2.5; if (view.spare()) return; if (last) { if (rhythm.slower()) march(); return; }
     const to = view.q === 'ultra' ? 'high' : view.q === 'high' ? 'medium' : 'low'; if (coarse) { save.gfx = to; store(); } view.quality(to, save.lines, save.steady); ui.message('Less detail now, to keep it smooth', '', 3);
   };
   let rest = 0.5, made = '', turn = 0; const ahead = dt => { if ((rest -= dt) > 0) return; const p = menu.plan, k = p.cars + ' ' + p.team, t = performance.now(); if (turn++ % 2 || made === k) view.early(); else if (!ready(fieldOf(p.cars, p.team))) made = k; rest = clamp((performance.now() - t) / 1000 * 2.5, 0.12, 1.2); }; // a pause after each piece, longer after a long one, so that the menu stays smooth
