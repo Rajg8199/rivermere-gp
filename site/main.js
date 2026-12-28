@@ -33,10 +33,14 @@ const ready = root.dataset.apps === 'ready', os = (() => { const p = navigator.u
 // ---- the film with sound: one button until it is pressed, the browser's own controls after that
 {
   const v = $('.screen video'), b = $('.screen .btn'), src = $('source', v), start = () => { v.controls = true; b.hidden = true; v.play().catch(() => {}); v.focus({ preventScroll: true }); };
+  // how quick the line is, in megabits a second, from what this page has loaded so far; the browser's own guess is worth nothing on a first visit
+  const line = () => { let bits = 0, busy = 0, till = 0; for (const e of performance.getEntriesByType('resource').filter(q => q.encodedBodySize > 30000).sort((a, b) => a.responseStart - b.responseStart)) { bits += e.encodedBodySize * 8; busy += Math.max(0, e.responseEnd - Math.max(e.responseStart, till)); till = Math.max(till, e.responseEnd); } return busy > 40 ? bits / busy / 1000 : 99; };
+  // phones and slow lines get a lighter copy of the film, half as large
+  const pick = () => { if (!v.controls && (os === 'phone' || frugal || line() < 8)) { src.src = 'media/teaser-small.mp4'; v.load(); } before(v, 1, () => { v.preload = 'metadata'; }); }; if (document.readyState === 'complete') pick(); else addEventListener('load', pick, { once: true });
   v.controls = false; b.hidden = false; b.onclick = start; v.onclick = () => { if (!v.controls) start(); };
   // without the film its poster stays, as a picture, and without that one the picture of the titles
   src.addEventListener('error', () => { b.hidden = true; v.controls = false; v.onclick = null; v.setAttribute('aria-label', 'A picture from the game'); const p = new Image(); p.onerror = () => { v.poster = 'media/hero.webp'; }; p.src = v.poster; });
-  before(v, 1, () => { v.preload = 'metadata'; }); visible(v, s => { if (!s && !v.paused && !document.fullscreenElement && !document.pictureInPictureElement) v.pause(); }, 0.05);
+  visible(v, s => { if (!s && !v.paused && !document.fullscreenElement && !document.pictureInPictureElement) v.pause(); }, 0.05);
 }
 
 // ---- the car: 48 pictures of one turn. The page turns it while it is scrolled, the hand turns it further
