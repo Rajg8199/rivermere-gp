@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { helmet, led, tyreSheet, treadSheet, tyreWall } from './tex.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LEAN, helmet, led, tyreSheet, treadSheet, tyreWall } from './tex.js';
 import { livery } from './livery.js';
 import { shape, driverShape, hubShape, camBar, FX, RX, WR, FZ, RZ, FLAP, LAMP, HEAD, HANDS } from './bodywork.js';
 import { tyreShape, rimShape } from './wheelshape.js';
-import { Kit, Shade, lathe, join, turn } from './shape.js';
+import { Kit, Shade, from, lathe, lid, join, move, turn } from './shape.js';
+import { coarse, texel } from './pieces.js';
 import { TEAMS } from './spec.js';
 import { weatherize, W } from './sky.js';
 import { partAt } from './breakage.js';
@@ -69,7 +71,10 @@ export function pieceOf(team, bit) { return shared.pieces[team + '-' + bit] ||= 
 // far away, shade by height and by which way a surface faces
 const soften = g => { const P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color; for (let i = 0; i < P.count; i++) C.array[i * 4 + 3] = 255 * Math.max(0.12, Math.min(1, 0.35 + 0.35 * N.getY(i) + 0.55 * P.getY(i))); };
 const wheelBlock = w => shared['wb' + w] ||= new Kit().add(lathe([[0.001, -w / 2], [WR, -w / 2], [WR, w / 2], [0.001, w / 2]], 32), '#000', [0, 0, 0, 0]).build();
-const driverGeo = team => shared.driver[team] ||= (() => { const d = driverShape(team, 0.8); return { driver: plain(d.driver), wheel: plain(d.wheel) }; })();
+const driverGeo = team => shared.driver[team] ||= (() => { const d = driverShape(team, 0.8); const q = { driver: plain(d.driver), wheel: plain(d.wheel) }; q.few = coarse(q.driver, 0.03); return q; })();
+// The whole car in one simple shape, for when it is only a few dozen points long on the screen: wings, driver and wheels belong to it and do not move
+const SIZES = [0.075, 0.2], block = (n, both = true) => { const k = new Kit(); for (const [x, z, w] of WHEELS) for (const s of [1, -1]) { k.add(move(lathe([[WR * 0.5, w / 2], [WR, w * 0.4], [WR, -w * 0.4], [WR * 0.5, -w / 2]], n), x, WR, s * z), '#141417', [0.8, 0, 0, 0]); if (both) k.add(move(lid(Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832; return [Math.cos(a) * WR * 0.6, Math.sin(a) * WR * 0.6, s * w * 0.47]; }), [0, 0, s]), x, WR, s * z), '#33363b', [0.4, 0.4, 0, 0]); } return k; };
+const small = (team, i) => shared.geo[team + 'small' + i] ||= (() => { const s = SIZES[i], q = carGeo(team, 'far'), k = block(i ? 7 : 12); k.add(from(new THREE.SphereGeometry(0.145, i ? 6 : 10, i ? 4 : 7).translate(...HEAD)), TEAMS[team].main, [0.3, 0, 1, 0]); return mergeGeometries([coarse(q.body, s), coarse(q.flap, s).translate(...FLAP), coarse(driverGeo(team).driver, s), coarse(k.build(), 0.002)]); })();
 // a soft shadow under the car, darkest where the car is closest to the road
 function contactMap(g) {
   const w = 256, h = 112, a = new Float32Array(w * h), P = g.attributes.position, put = (x, y, z, k = 1) => { const i = (x + 2.95) / 6.4 * w | 0, j = (z + 1.4) / 2.8 * h | 0; if (i < 0 || j < 0 || i >= w || j >= h) return; const v = k * Math.max(0, 1 - y / 0.42, y < 0.45 ? 0.86 - y * 0.55 : 0); if (v > a[j * w + i]) a[j * w + i] = v; }, I = g.index.array; for (let t = 0; t < I.length; t += 3) { const [A, B, C] = [I[t], I[t + 1], I[t + 2]]; for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6 - u; v++) { const p = u / 6, q = v / 6, r = 1 - p - q; put(P.getX(A) * p + P.getX(B) * q + P.getX(C) * r, P.getY(A) * p + P.getY(B) * q + P.getY(C) * r, P.getZ(A) * p + P.getZ(B) * q + P.getZ(C) * r, 0.92); } }
@@ -77,30 +82,30 @@ function contactMap(g) {
   let src = a; for (let n = 0; n < 3; n++) for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = new Float32Array(w * h), R = 3; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -R; k <= R; k++) { const X = x + dx * k, Y = y + dy * k; if (X >= 0 && Y >= 0 && X < w && Y < h) s += src[Y * w + X]; } o[y * w + x] = s / (2 * R + 1); } src = o; }
   const d = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255 * Math.min(1, src[i] * 0.98); const t = new THREE.DataTexture(d, w, h); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
-// Paint and helmets are made the first time a team is needed. One sheet of paint at full size takes 28 MB, so phones and the teams that only join the bigger grids get it at half size.
-const paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small || team > 3 ? 0.5 : 1, m = finishAs(lacquer(paintOf(team, size)), TEAMS[team].look?.finish); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
-// the player's own car is seen from close by, so it always gets the large sheet
-export function sharpen(team) { const m = skinOf(team); if (shared.small || m.userData.size === 1) return; m.map.dispose(); m.map = paintOf(team, 1); m.userData.size = 1; }
+// Paint and helmets are made the first time a team is needed. One sheet of paint at full size takes 28 MB, so the teams that only join the bigger grids get it at half size, and phones at a third.
+const THIRD = 0.34, paintOf = (team, size) => livery(TEAMS[team], shared.font, size), skinOf = team => shared.skins[team] ||= (() => { const size = shared.small ? THIRD : team > 3 ? 0.5 : 1, m = finishAs(lacquer(paintOf(team, size)), TEAMS[team].look?.finish); m.userData.size = size; return m; })(), helmetSkin = team => shared.helmets[team] ||= weatherize(new THREE.MeshPhysicalMaterial({ map: helmet(TEAMS[team]), roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03 }), 'car');
+// the player's own car is seen from close by, so it always gets the large sheet. On a phone that is the one of half size, and the car before gives its own back
+export function sharpen(team) { const best = shared.small ? 0.5 : 1, sheet = (t, size) => { const m = skinOf(t); if (m.userData.size === size) return; m.map.dispose(); m.map = paintOf(t, size); m.userData.size = size; }; if (shared.small && shared.sharp !== undefined && shared.sharp !== team && shared.skins[shared.sharp]) sheet(shared.sharp, THIRD); shared.sharp = team; sheet(team, best); }
 // a car has new parts (see shop.js): only what they touch is made again, when it is next needed
 const BODY = ['front', 'rear', 'cover', 'mirrors', 'halo', 'exhaust'], DRIVER = ['suit', 'helmet'];
 export function refit(team, kinds) {
   const m = shared.skins[team], h = shared.helmets[team], any = l => kinds.some(k => l.includes(k)); if (m && any(['finish'])) finishAs(m, TEAMS[team].look?.finish); if (m && any(['decal'])) { m.map.dispose(); m.map = paintOf(team, m.userData.size); } if (h && any(['helmet'])) { h.map.dispose(); h.map = helmet(TEAMS[team]); }
   if (any(DRIVER) && shared.driver[team]) { for (const g of Object.values(shared.driver[team])) g.dispose(); delete shared.driver[team]; } if (any(BODY)) unbuild(team); if (any(['rims'])) unrim(team);
 }
-const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|-)`); for (const k of Object.keys(shared.making)) if (mine.test(k)) delete shared.making[k]; for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
+const unbuild = team => { const mine = new RegExp(`^${team}(near|mid|far|show|small|-)`); for (const k of Object.keys(shared.making)) if (mine.test(k)) delete shared.making[k]; for (const all of [shared.geo, shared.pieces]) for (const k of Object.keys(all)) if (mine.test(k)) { for (const g of [all[k], all[k].body, all[k].flap, ...(all[k].meshes || []).map(q => q[0])]) if (g?.isBufferGeometry) { shared['sh' + g.uuid]?.dispose(); delete shared['sh' + g.uuid]; g.dispose(); } delete all[k]; } };
 const unrim = team => { for (const w of shared.sets) for (const a of w.axles) { for (const o of a.rim[team] || []) { w.scene.remove(o); o.geometry.dispose(); o.dispose(); } delete a.rim[team]; } };
 // a team has new colours: its paint, helmet, rims and coloured parts are made again when they are next needed
 export function repaint(team) {
   refit(team, ['decal', 'finish', 'rims', ...BODY, ...DRIVER]);
 }
 // makes the next missing piece of a team's car, and says whether there was one
-function piece(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { advance([t + k, t, k]); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
+function piece(teams) { for (const t of teams) { if (!shared.skins[t]) { skinOf(t); helmetSkin(t); return true; } for (const k of PARTS) { const g = shared.geo[t + k]; if (!g) { advance([t + k, t, k]); return true; } if (!g.body.userData.tags) { tags(g.body); return true; } } for (const i of [0, 1]) if (!shared.geo[t + 'small' + i]) { small(t, i); return true; } } return false; } // sorting the shell into its parts now means no hitch when the first one breaks off
 // works on the missing pieces for a hundredth of a second, and says whether there was anything to do: the menu calls this now and then, so that a big grid does not have to be built all at once
 export function ready(teams) { const t = performance.now(); let some = false; while (piece(teams)) { some = true; if (performance.now() - t > 10) break; } return some; }
 // what all cars share, in small steps, see worldSteps in world.js
 export function* carMaterialSteps(font) {
-  shared.font = font; shared.small = matchMedia('(pointer: coarse)').matches; shared.geo = {}; shared.making = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
-  shared.helmetG = new THREE.SphereGeometry(0.137, 36, 26).scale(1.12, 1, 0.96).rotateY(0.4); shared.bar = [camBar(1).build(), camBar(0.4).build()]; yield; carGeo(0, 'mid'); yield;
+  shared.font = font; shared.small = LEAN; shared.geo = {}; shared.making = {}; shared.pieces = {}; shared.driver = {}; shared.sets = []; shared.skins = []; shared.helmets = []; shared.rubber = rubberMat(font); yield; shared.led = led();
+  [shared.helmetG, shared.helmetF] = [[36, 26], [18, 12]].map(n => new THREE.SphereGeometry(0.137, ...n).scale(1.12, 1, 0.96).rotateY(0.4)); shared.bar = [camBar(1).build(), camBar(0.4).build()]; yield; carGeo(0, 'mid'); yield;
   shared.blob = new THREE.MeshBasicMaterial({ map: contactMap(carGeo(0, 'mid').body), transparent: true, depthWrite: false, opacity: 0.94, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -16 }); { const g = shared.blobG = new THREE.PlaneGeometry(6.4, 2.8).rotateX(-Math.PI / 2).translate(0.25, 0.012, 0), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < 4; i++) u.setXY(i, (P.getX(i) + 2.95) / 6.4, (P.getZ(i) + 1.4) / 2.8); }
   return shared;
 }
@@ -123,23 +128,27 @@ export class CarView {
     // the car in the garage is only ever seen from close by, so its plainer shapes wait until somebody asks for them
     this.make = i => this.levels[i] ||= (() => { const g = carGeo(team, this.names[i]), a = mk(g.body, skin), b = mk(g.flap, skin, this.flap); a.visible = b.visible = false; return [a, b]; })(); this.levels = this.names.map(() => null); if (!show) this.names.forEach((_, i) => this.make(i));
     // plainer shapes that only the sun sees, for the shadow
-    const far = carGeo(team, show ? 'show' : 'far'), bare = g => shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), ghost = (g, to) => { const s = new THREE.Mesh(bare(g), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); return s; }; this.bare = bare; this.lost = 0; this.dark = ghost(carGeo(team, show ? 'show' : 'mid').body, shell); ghost(far.flap, this.flap);
-    const d = driverGeo(team); this.driver = new THREE.Group(); shell.add(this.driver); mk(d.driver, skin, this.driver); mk(shared.helmetG, helmetSkin(team), this.driver).position.set(...HEAD);
+    const far = carGeo(team, show ? 'show' : 'far'), bare = g => shared['sh' + g.uuid] ||= new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index), ghost = (g, to) => { const s = new THREE.Mesh(bare(g), shared.none ||= new THREE.MeshBasicMaterial()); s.castShadow = true; s.layers.set(1); to.add(s); return s; }; this.bare = bare; this.lost = 0; this.dark = ghost(carGeo(team, show ? 'show' : 'far').body, shell); this.tail = ghost(far.flap, this.flap);
+    const d = driverGeo(team); this.driver = new THREE.Group(); shell.add(this.driver); this.man = mk(d.driver, skin, this.driver); this.head = mk(shared.helmetG, helmetSkin(team), this.driver); this.head.position.set(...HEAD);
     this.wheel = mk(d.wheel, skin); this.wheel.position.set(...HANDS); this.wheel.rotation.order = 'ZXY'; this.wheel.rotation.z = -0.32;
     // the second car of each team carries a yellow camera, as in the real thing
     this.bar = mk(shared.bar[0], shared['bar' + second] ||= weatherize(new THREE.MeshPhysicalMaterial({ color: second ? 0xe6f000 : 0x0d0e10, roughness: 0.42, clearcoat: 0.6 }), 'car'));
-    this.lampMat = new THREE.MeshStandardMaterial({ color: 0x1a0303, emissive: 0xff2416, emissiveMap: shared.led, emissiveIntensity: 1.2 }); const lamp = new THREE.Mesh(shared.lampG ||= new THREE.PlaneGeometry(0.086, 0.172).rotateY(-Math.PI / 2), this.lampMat); lamp.position.set(...LAMP); shell.add(lamp);
-    const sh = new THREE.Mesh(shared.blobG, shared.blob); sh.renderOrder = 2; root.add(sh); this.spin = 0; this.lod(0);
+    this.lampMat = new THREE.MeshStandardMaterial({ color: 0x1a0303, emissive: 0xff2416, emissiveMap: shared.led, emissiveIntensity: 1.2 }); const lamp = new THREE.Mesh(shared.lampG ||= new THREE.PlaneGeometry(0.086, 0.172).rotateY(-Math.PI / 2), this.lampMat); lamp.position.set(...LAMP); shell.add(lamp); this.lamp = lamp; this.show = show; if (!show) { this.mini = mk(small(team, 0), skin); this.mini.visible = false; small(team, 1); }
+    const sh = this.under = new THREE.Mesh(shared.blobG, shared.blob); sh.renderOrder = 2; root.add(sh); this.spin = 0; this.lod(0);
   }
-  // 0 is the most detailed shape this view has
-  lod(i) { i = Math.min(i, this.levels.length - 1); if (i === this.level) return; this.level = i; this.make(i); this.levels.forEach((l, k) => { if (l) l[0].visible = l[1].visible = k === i; }); this.bar.geometry = shared.bar[i > (this.names.length > 3 ? 2 : 1) ? 1 : 0]; }
+  // 0 is the most detailed shape this view has. After the last one come the two simple shapes, which only a car with all its parts can have
+  lod(i) {
+    const n = this.levels.length; if (this.show || this.lost || this.custom) i = Math.min(i, n - 1); if (i === this.level) return; const few = i >= n, far = i >= n - 1; if (!few) this.make(i); this.levels.forEach((l, k) => { if (l) l[0].visible = l[1].visible = k === i; }); if (few !== this.few) for (const o of [this.driver, this.wheel, this.bar, this.lamp]) o.visible = !few; this.level = i;
+    if (this.mini) { this.mini.visible = few; if (few) this.mini.geometry = small(this.team, i - n); } if (!few) { const d = driverGeo(this.team); this.bar.geometry = shared.bar[far ? 1 : 0]; this.head.geometry = far ? shared.helmetF : shared.helmetG; this.man.geometry = far ? d.few : d.driver; }
+  }
+  get few() { return this.level >= this.levels.length; }
   // take parts off, or put them all back: lost holds one bit for each missing part, as in breakage.js
-  strip(lost) { const old = this.lost; this.lost = lost; this.levels.forEach((l, i) => { if (l) l[0].geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, 'mid', lost)); this.flap.visible = !(lost & 64); wear(this.team, lost, 1); wear(this.team, old, -1); }
+  strip(lost) { const old = this.lost; this.lost = lost; if (lost && this.few) this.lod(0); this.levels.forEach((l, i) => { if (l) l[0].geometry = shellOf(this.team, this.names[i], lost); }); this.dark.geometry = this.bare(shellOf(this.team, this.show ? 'mid' : 'far', lost)); this.flap.visible = !(lost & 64); wear(this.team, lost, 1); wear(this.team, old, -1); }
   // the car leaves the race for good
   leave() { wear(this.team, this.lost, -1); this.lost = 0; }
   get far() { return this.level >= this.levels.length - 1; }
-  // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two
-  detail(px) { const edge = this.names.length > 3 ? [0, 95, 34] : [95, 34], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
+  // picks the shape by how large the car is on the screen, in pixels per metre, with a little slack so it never flickers between two. k: how much detail is wanted
+  detail(px, k = 1) { const edge = this.names.length > 3 ? [0, 95 / k, 34 / k] : [95 / k, 34 / k, 15 / Math.min(1.2, k ** 0.3), 5], now = this.level; let i = 0; while (i < edge.length && px < edge[i] * (now > i ? 1.15 : 0.9)) i++; this.lod(i); }
 }
 
 // All wheels in the field share a few instanced meshes: tyres and hubs for everyone, rims by team.
@@ -148,21 +157,21 @@ export class Wheels {
     this.scene = scene; shared.sets.push(this); n += show ? 0 : 8; /* room for the wheels that the pit crews carry */ this.n = n * 2; const q = show ? 1 : 0.62, mk = (g, m, cast, count = n * 2) => { const o = new THREE.InstancedMesh(g, m, count); o.frustumCulled = false; o.count = 0; o.castShadow = cast; o.receiveShadow = true; scene.add(o); return o; }, tyre = (w, k) => { const g = new Kit().add(tyreShape(w, k), '#fff', [0, 0, 0, 0]).build(); for (const a of ['color', 'fin']) g.deleteAttribute(a); g.setAttribute('print', new THREE.InstancedBufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('look', new THREE.InstancedBufferAttribute(new Float32Array(n * 6), 3)); return g; };
     const skin = skinOf(0), S = kit => { const g = kit.build(), s = new Shade([-0.5, -0.5, -0.4], [0.5, 0.5, 0.4], 0.016).fill(g); return s.bake(g, { reach: 0.18, floor: 0 }); }; // a wheel shades itself; the ground is somewhere else each time it turns
     const lift = kit => { const g = kit.build(), P = g.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + 1); const s = new Shade([-0.5, 0.5, -0.5], [0.5, 1.5, 0.5], 0.02).fill(g); s.bake(g, { reach: 0.2 }); for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) - 1); return g; };
-    this.axles = WHEELS.map(([, , w], ax) => ({ tyre: [mk(tyre(w, q), shared.rubber, false), mk(tyre(w, 0.3), shared.rubber, false)], hub: [1, -1].map(s => mk(lift(hubShape(!ax, s, show ? 1 : 0.6)), skin, false, n)), rim: [], drum: (() => { const o = mk(wheelBlock(w), shared.none ||= new THREE.MeshBasicMaterial(), true); o.layers.set(1); return o; })(), glow: mk(join2(w), shared.glowM ||= new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), false) }));
+    this.axles = WHEELS.map(([, , w], ax) => ({ tyre: [mk(tyre(w, q), shared.rubber, false), mk(tyre(w, 0.3), shared.rubber, false)], hub: [1, -1].map(s => { const g = lift(hubShape(!ax, s, show ? 1 : 0.6)); return [mk(g, skin, false, n), mk(show ? g : coarse(g, 0.025), skin, false, n)]; }), rim: [], drum: (() => { const o = mk(wheelBlock(w), shared.none ||= new THREE.MeshBasicMaterial(), true); o.layers.set(1); return o; })(), glow: mk(join2(w), shared.glowM ||= new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), false) }));
     // rims are made when a team first turns up; there are four designs, painted in the team's own colour where the design has any
-    this.rimsOf = team => { this.axles.forEach((a, ax) => { const w = WHEELS[ax][2], t = TEAMS[team], L = t.look, kind = L?.rims || team % 4, c = L?.rimC || t.main; a.rim[team] ||= [mk(S(rimShape(w, kind, c, q)), skin, false), mk(rimShape(w, kind, c, 0.3).build(), skin, false)]; }); };
+    this.rimsOf = team => { this.axles.forEach((a, ax) => { const w = WHEELS[ax][2], t = TEAMS[team], L = t.look, kind = L?.rims || team % 4, c = L?.rimC || t.main; a.rim[team] ||= [mk(S(rimShape(w, kind, c, q)), skin, false), mk(coarse(rimShape(w, kind, c, 0.3).build(), 0.022), skin, false)]; }); };
     for (const a of this.axles) { a.glow.setColorAt(0, new THREE.Color(1, 1, 1)); a.glow.renderOrder = 5; a.glow.receiveShadow = false; } this.m = new THREE.Matrix4(); this.q = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YZX'); this.c = new THREE.Color(); this.colors = Object.fromEntries(Object.entries(COMPOUND).map(([k, v]) => [k, col(v)]));
   }
-  get all() { return this.axles.flatMap(a => [...a.tyre, ...a.hub, ...a.rim.flat(), a.drum, a.glow]); }
+  get all() { return this.axles.flatMap(a => [...a.tyre, ...a.hub.flat(), ...a.rim.flat(), a.drum, a.glow]); }
   begin() { for (const o of this.all) o.count = 0; }
   add(view, steer, compound, heat) {
     if (!this.axles[0].rim[view.team]) this.rimsOf(view.team);
-    if (view.custom && !view.was) { view.custom.pose(view, steer); return; } // a loaded model brings its own wheels
+    if (view.custom && !view.was) { view.custom.pose(view, steer); return; } if (view.few) return; // a loaded model brings its own wheels, and the simple shapes have theirs built in
     const far = view.far ? 1 : 0, fast = Math.min(1, Math.max(0, (Math.abs(view.speed || 0) - 5) / 9)), wet = compound === 'wet' ? 1 : compound === 'inter' ? 0.55 : 0, colour = this.colors[compound], put = (o, m) => { const i = o.count++; o.setMatrixAt(i, m); return i; }; this.c.setRGB(heat * heat * 1.1, heat ** 3 * 0.24, heat ** 5 * 0.03);
     WHEELS.forEach(([x, z], ax) => [1, -1].forEach((s, j) => {
       const A = this.axles[ax], n = ax * 2 + (s > 0 ? 1 : 0), broken = view.askew === n, st = (ax ? 0 : steer) + (broken ? s * 0.5 : 0), tilt = broken ? s * 0.42 : 0, X = x - (broken ? 0.12 : 0), Y = WR + (view.lift ? view.lift[n] : 0) - (broken ? 0.03 : 0), Z = s * (z + (broken ? 0.1 : 0)); this.e.set(tilt, -st, -view.spin); this.q.makeRotationFromEuler(this.e); this.q.setPosition(X, Y, Z); this.m.multiplyMatrices(view.root.matrixWorld, this.q);
-      if (!(view.naked >> n & 1)) { const i = put(A.tyre[far], this.m), g = A.tyre[far].geometry; g.attributes.print.setXYZ(i, colour.r, colour.g, colour.b); g.attributes.look.setXYZ(i, wet, fast, view.worn || 0); put(A.rim[view.team][far], this.m); put(A.drum, this.m); } if (heat > 0.02) A.glow.setColorAt(put(A.glow, this.m), this.c);
-      this.e.set(tilt, -st, 0); this.q.makeRotationFromEuler(this.e); this.q.setPosition(X, Y, Z); this.m.multiplyMatrices(view.root.matrixWorld, this.q); put(A.hub[j], this.m);
+      if (!(view.naked >> n & 1)) { const i = put(A.tyre[far], this.m), g = A.tyre[far].geometry; g.attributes.print.setXYZ(i, colour.r, colour.g, colour.b); g.attributes.look.setXYZ(i, wet, fast, view.worn || 0); put(A.rim[view.team][far], this.m); if (view.dark?.visible !== false) put(A.drum, this.m); } if (heat > 0.02) A.glow.setColorAt(put(A.glow, this.m), this.c);
+      this.e.set(tilt, -st, 0); this.q.makeRotationFromEuler(this.e); this.q.setPosition(X, Y, Z); this.m.multiplyMatrices(view.root.matrixWorld, this.q); put(A.hub[j][far], this.m);
     }));
   }
   // a wheel that is not on a car. ax: 0 front, 1 rear
@@ -171,6 +180,19 @@ export class Wheels {
 }
 // the glowing face of the brake disc, seen through the wheel from both sides
 const join2 = w => { const g = join([1, -1].map(s => turn(lathe([[0.075, w / 2 - 0.088], [0.148, w / 2 - 0.088]], 40), new THREE.Matrix4().makeRotationY(s > 0 ? 0 : Math.PI)))), b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); b.setIndex([...g.ix]); return b; };
+
+// The shadows of a whole field: what the sun sees of the cars, and the soft dark patch under each. All cars that still have their parts share one shape
+export class Shades {
+  constructor(scene, n) {
+    this.n = n; this.list = []; const mk = (g, m) => { const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); scene.add(o); return o; }, none = shared.none ||= new THREE.MeshBasicMaterial(), deep = new THREE.MeshDepthMaterial(), q = carGeo(0, 'far');
+    let from = q.body; this.shapes = [0.03, 0.12, 0.35, 0.6].map((s, i) => { const l = [from = coarse(from, s), coarse(q.flap, Math.min(s, 0.12)).translate(...FLAP), coarse(block([24, 12, 8, 6][i], false).build(), 0.002)]; return [mergeGeometries(l.map(g => new THREE.BufferGeometry().setAttribute('position', g.attributes.position).setIndex(g.index))), s / 2]; });
+    this.dark = [0, 1].map(() => { const o = mk(this.shapes[0][0], none); o.castShadow = true; o.layers.set(1); o.customDepthMaterial = deep; o.for = null; o.intersectsFrustum = f => f === o.for && o.count > 0; return o; }); this.under = mk(shared.blobG, shared.blob); this.under.renderOrder = 2; this.under.frustumCulled = false;
+  }
+  // after the cars have been placed
+  set(views) { this.list = views; let n = 0; for (const v of views) { const own = !!(v.lost || v.custom); if (v.ownShade !== own) { v.ownShade = own; v.dark.visible = v.tail.visible = own; v.under.visible = false; } if (v.root.visible && n < this.n) this.under.setMatrixAt(n++, v.root.matrixWorld); } this.under.count = n; this.under.instanceMatrix.needsUpdate = true; }
+  // S: see sun.js
+  shine(i, S) { const o = this.dark[i], t = texel.get(o.for = S._frustums[i]), e = S._cameras[i].matrixWorld.elements, { x, y, z } = S._cameras[i].position, w = S.span[i] + 3; let n = 0, l = 0; for (const v of this.list) { if (!v.root.visible || v.ownShade || n >= this.n) continue; const m = v.shell.matrixWorld, q = m.elements, a = q[12] - x, b = q[13] - y, c = q[14] - z; if (Math.abs(a * e[0] + b * e[1] + c * e[2]) < w && Math.abs(a * e[4] + b * e[5] + c * e[6]) < w) o.setMatrixAt(n++, m); } while (l < this.shapes.length - 1 && this.shapes[l + 1][1] < t * 1.5) l++; o.geometry = this.shapes[l][0]; o.count = n; o.instanceMatrix.needsUpdate = true; }
+}
 
 // A complete car as an ordinary scene graph with named parts, nose along +Z as glTF expects.
 export function carScene(team, compound = 'medium') {

@@ -17,7 +17,7 @@ const ARROW = { up: 'M12 20V5m-6 6 6-6 6 6', down: 'M12 4v15m-6-6 6 6 6-6', left
 export class UI {
   constructor(T, font) {
     this.font = font; this.cache = new Map(); this.q = []; this.els = new Map(); this.cols = Object.fromEntries(['paper', 'ink', 'signal', 'ember', 'mute', 'pb', 'boost', 'cool', 'lamp', 'amber'].map(k => [k, css('--' + k)]));
-    $('revs').replaceChildren(...Array.from({ length: REVS }, () => document.createElement('li'))); this.revs = [...$('revs').children]; this.secs = [...$('secs').children]; this.wheels = [0, 1, 2, 3].map(i => [...$('wh' + i).children, $('wr' + i)]); this.setTrack(T);
+    $('revs').replaceChildren(...Array.from({ length: REVS }, () => document.createElement('li'))); this.revs = [...$('revs').children]; this.secs = [...$('secs').children]; this.wheels = [0, 1, 2, 3].map(i => [...$('wh' + i).children, $('wr' + i)]); this.since = 0; addEventListener('resize', () => { this.high = 0; }); this.setTrack(T);
   }
   setTrack(T) {
     this.T = T; const cv = $('map'), o = Object.assign(document.createElement('canvas'), { width: cv.width, height: cv.height }); drawMap(o, T, this.cols, this.font); this.base = o; this.mctx = cv.getContext('2d'); this.at = fit(boxOf(T), cv.width, cv.height, 26); drawMap($('mapBig'), T, this.cols, this.font, true); drawClimb($('climb'), T, this.cols, this.font);
@@ -47,7 +47,7 @@ export class UI {
   }
   // How many names there is room for, between the top of the screen and the map, with three lines from the engineer in between. A long list gets lower rows first, and so does a low window
   fitTower() {
-    const tall = innerHeight, touch = document.body.classList.contains('touching'), n = this.solo ? 0 : this.race.cars.length; if (this.high === tall && this.wasTouch === touch) return; this.high = tall; this.wasTouch = touch;
+    const touch = document.body.classList.contains('touching'); if (this.high && this.wasTouch === touch) return; const tall = this.high = innerHeight, n = this.solo ? 0 : this.race.cars.length; this.wasTouch = touch; /* asking for the height makes the browser lay out the page, so only when it may have changed */
     this.rowH = touch ? 19 : n > 14 || tall < 592 ? 21 : n > 10 ? 23 : 27; this.shown = Math.min(n, touch ? (tall < 430 ? 5 : 8) : Math.max(6, Math.floor((tall - 376) / this.rowH))); const s = $('hud').style; s.setProperty('--n', this.shown); s.setProperty('--h', this.rowH + 'px');
   }
   // the names in order. If they do not all fit, the first three stay, and below them come the cars around the player
@@ -60,8 +60,9 @@ export class UI {
     if (c.det >= 0 && c.drsNext && !(c.zone >= 0)) { let d = this.T.drs[c.det].start - c.s; if (d < 0) d += L; if (d < 400) return ['soon', `In ${Math.round(d / 10) * 10} m`]; }
     if (r.mode === 'race') { if (c.total < L * 0.4) return ['', 'From lap 2']; const a = r.ahead(c); if (a && a.gap < 1) return ['soon', 'In range']; } return ['', 'Closed'];
   }
+  // every change of a word makes the browser lay out and paint the page again, which takes a phone longer than the race itself. Nobody reads faster than twenty times a second
   update(dt, best) {
-    const r = this.race, c = r.me, g = r.phase === 'grid'; if (this.q.length && (this.q[0].t -= dt * (this.q.length > 1 ? 1.6 : 1)) <= 0) { this.q.shift(); this.show(); }
+    const r = this.race, c = r.me, g = r.phase === 'grid'; if (this.q.length && (this.q[0].t -= dt * (this.q.length > 1 ? 1.6 : 1)) <= 0) { this.q.shift(); this.show(); } if (dt > 0 && (this.since += dt) < (this.wasTouch ? 0.048 : 0.031)) return; dt = this.since; this.since = 0;
     this.set('spd', String(Math.round(Math.abs(c.v) * 3.6))); this.set('gear', c.vx < -0.5 ? 'R' : g ? 'N' : String(c.gear + 1)); this.set('rpm', num(Math.round(c.rpm / 50) * 50)); this.bar('pTh', c.throttle || 0, 'Y'); this.bar('pBr', c.brake || 0, 'Y');
     const up = c.rpm > 11450 && c.gear < 7 && !g, lit = up ? REVS : Math.round(clamp((c.rpm - SHIFT[0]) / (SHIFT[1] - SHIFT[0]), 0, 1) * REVS); if (this.lit !== lit) { this.lit = lit; this.revs.forEach((e, i) => { e.className = i < lit ? i < 6 ? 'a' : i < 10 ? 'b' : 'c' : ''; }); } this.cls('revs', up ? 'shift' : '');
     const [dk, dt2] = this.drsText(r, c); this.cls('drs', dk); this.set('drsT', dt2); const eb = this.touchDrs ||= document.querySelector('#touch [data-k=KeyE]'); if (this.dk !== dk) { this.dk = dk; eb.classList.toggle('ok', dk === 'ok'); eb.classList.toggle('live', dk === 'on'); }

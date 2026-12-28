@@ -11,13 +11,13 @@ export const pieceFor = save => save.style === 'auto' ? SUITS[save.track] || 'dn
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Controls and settings, sound and music, and loading your own car.
-export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood, race, recar, keysAre }) {
+export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood, race, recar, keysAre, touch, easy }) {
   const pickS = (id, name, list, get, set) => seg(id, name, list, get, v => { set(v); store(); });
   // ---- the picture: how much is drawn, how finely, and what to do when the computer cannot keep up
   const by = (a, b) => `${num(a)} \u00d7 ${num(b)}`, picture = () => { view.quality(save.gfx, save.lines, save.steady); sayLook(); }, sayLook = () => {
     const d = view.drawn, w = Math.round(screen.width * devicePixelRatio), h = Math.round(screen.height * devicePixelRatio), more = d.W > w * 1.02;
     $('gfxT').textContent = { low: 'Fewer shadows and reflections, and no blades of grass. For older computers.', medium: 'Simpler shadows and less grass. Easy on a laptop battery.', high: 'Everything switched on.', ultra: 'The finest shadows, and far-away cars in full detail. For strong graphics chips.' }[detail()] + (save.picked ? '' : ' Chosen to suit this computer.');
-    $('linesT').textContent = !save.lines ? 'As fine as your window can show.' : save.lines === 2160 ? `Four times the points of Full HD. ${more ? `Your screen shows ${by(w, h)}, so you will see it as cleaner edges.` : 'Needs a strong graphics chip to stay quick.'}` : more ? `Your screen shows ${by(w, h)}, so the extra points give cleaner edges.` : 'Fewer points are quicker to draw.';
+    $('linesT').textContent = !save.lines ? 'As fine as your window can show. A strong graphics chip draws up to 4K by itself.' : save.lines === 2160 ? `Four times the points of Full HD. ${more ? `Your screen shows ${by(w, h)}, so you will see it as cleaner edges.` : 'Needs a strong graphics chip to stay quick.'}` : more ? `Your screen shows ${by(w, h)}, so the extra points give cleaner edges.` : 'Fewer points are quicker to draw.';
     $('steadyT').textContent = save.steady ? 'When the game cannot hold 60 frames per second, it draws the scene a little smaller for a moment. It returns to full size by itself.' : 'The scene is always drawn at full size, even when that makes the game slower.';
     const b = t => Object.assign(document.createElement('b'), { textContent: t }), full = d.w >= d.W - 2; $('drawn').replaceChildren('Picture ', b(by(d.W, d.H)), full ? ', drawn at full size.' : ', drawn at ', ...(full ? [] : [b(by(d.w, d.h)), ' and enlarged.']), ...(view.ran ? [' Last drive: ', b(`${Math.round(view.ran)} frames per second`), '.'] : []));
   };
@@ -31,6 +31,7 @@ export function setupPanels({ save, store, snd, music, pv, view, inp, wake, mood
   pickS('scSet', 'sc', [[true, 'On'], [false, 'Off']], () => save.safety, v => { save.safety = v; });
   pickS('radioSet', 'radio', [['voice', 'Voice'], ['text', 'Text only'], ['off', 'Off']], () => save.radio, v => { save.radio = v; });
   pickS('gearSet', 'gears', [[false, 'Automatic'], [true, 'Manual']], () => save.manual, v => { save.manual = v; race().manual = inp.manual = v; $('gMode').textContent = v ? 'rpm, manual' : 'rpm'; });
+  $('gasF').hidden = !touch; pickS('gasSet', 'gas', [[true, 'Automatic'], [false, 'By hand']], () => save.easy, v => { save.easy = v; easy(v); });
   const helpText = () => { $('helpT').textContent = ['No assists at all, and jump starts are punished. Best with a controller.', 'The car holds its lane through bends and limits wheelspin. You steer, brake and pass.', 'Adds automatic braking. Good for a first race.'][save.help]; }; pickS('help', 'help', [[0, 'Off'], [1, 'Standard'], [2, 'Full']], () => save.help, v => { save.help = v; race().help = v; race().tc = v > 0; helpText(); }); helpText();
   const guide = () => pickS('guideSet', 'guide', [[2, 'Full line'], [1, 'Corners'], [0, 'Off']], () => save.guide, v => { save.guide = v; }); guide();
   // ---- the keys, as they are now

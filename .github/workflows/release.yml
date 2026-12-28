@@ -1,0 +1,152 @@
+# Builds the downloads for Windows and the Mac, tries them out, and only then offers them on the releases page.
+#   a tag such as v1.0.0          builds, tests and publishes that version
+#   by hand                       builds and tests; publishes only when a version is given
+#   a push to branch windows-app  builds and tries the Windows app, nothing else
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [windows-app]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, such as 1.0.0. Leave it empty to only build and test
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/windows-app' }}
+
+jobs:
+  plan:
+    name: Which version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+      publish: ${{ steps.which.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: which
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; publish=true
+          elif [ -n "$ASKED" ]; then version="${ASKED#v}"; publish=true
+          else version="$(jq -r .version package.json)"; publish=false
+          fi
+          if ! printf '%s' "$version" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+'; then
+            echo "::error::A version looks like 1.2.3, not like $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Version $version, publish: $publish" >> "$GITHUB_STEP_SUMMARY"
+
+  tests:
+    name: Tests
+    needs: plan
+    if: github.ref != 'refs/heads/windows-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node .github/tests.mjs
+
+  windows:
+    name: Windows app
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build the app and its installer
+        shell: pwsh
+        run: ./win/build.ps1 -Version '${{ needs.plan.outputs.version }}'
+      - name: Install it, play, and remove it again
+        shell: pwsh
+        run: ./win/try.ps1 -Out windows-test
+      - name: Keep the pictures and the notes
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test
+          path: windows-test
+          if-no-files-found: warn
+      - name: Keep the installer
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: download-windows
+          path: dist/Rivermere-GP-Setup.exe
+          if-no-files-found: warn
+
+  mac:
+    name: Mac app
+    needs: plan
+    if: github.ref != 'refs/heads/windows-app'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Build the app and pack it
+        run: node mac/pack.mjs '${{ needs.plan.outputs.version }}'
+      - name: Look at what players will get
+        run: |
+          disk="$(mktemp -d)"
+          hdiutil attach -quiet -nobrowse -readonly -mountpoint "$disk" dist/Rivermere-GP.dmg
+          codesign --verify --deep --strict "$disk/Rivermere GP.app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$disk/Rivermere GP.app/Contents/Info.plist")" = '${{ needs.plan.outputs.version }}'
+          cmp dist/rivermere-gp.html "$disk/Rivermere GP.app/Contents/Resources/game.html"
+          test "$(readlink "$disk/Applications")" = /Applications
+          hdiutil detach -quiet "$disk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: download-mac
+          path: dist/Rivermere-GP.dmg
+          if-no-files-found: error
+
+  release:
+    name: Offer the downloads
+    needs: [plan, tests, windows, mac]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: download-*
+          merge-multiple: true
+          path: downloads
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          cd downloads
+          # always the same two names, so that a link to the newest release never changes
+          test -s Rivermere-GP-Setup.exe && test -s Rivermere-GP.dmg
+          sha256sum Rivermere-GP-Setup.exe Rivermere-GP.dmg | tee SHA256SUMS.txt
+          gh release create "v$VERSION" Rivermere-GP-Setup.exe Rivermere-GP.dmg SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "Rivermere GP $VERSION" --notes-file ../.github/release-notes.md
