@@ -63,7 +63,7 @@ export class Sound {
     try { return this.wire(ctx, small); } catch (e) { console.error(e); const ac = this.ac; this.refused = true; this.ac = this.desk = this.sends = this.air = this.panel = null; this.fixed = []; this.motor = []; if (!ctx) ac?.close?.()?.catch?.(() => {}); return null; }
   }
   wire(ctx, small) {
-    const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && !A) return null; for (const _ of this.prepare()); const ac = this.ac = ctx || new A({ latencyHint: small ? 0.032 : 0.02 }), P = this.pcm; this.small = small;
+    const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && !A) return null; for (const _ of this.prepare()); const ac = this.ac = ctx || new A({ latencyHint: small ? 0.032 : 0.02, ...(this.rate && { sampleRate: this.rate }) /* only for tests */ }), P = this.pcm; this.small = small;
     // An echo has to come at the rate of the sound card, or the browser refuses it: 44,100 on this or that computer, 48,000 on nearly every phone and most Windows computers. Everything else may keep the rate it was made at
     // more samples a second would also make it louder; k: by how much less each of them has to count
     const hall = this.hall = (l, r) => { const rate = ac.sampleRate, k = SR / rate, [a, b] = [l, r].map(c => rate === SR ? c : rerate(c, SR, rate).map(v => v * k)), q = ac.createBuffer(2, a.length, rate); q.copyToChannel(a, 0); q.copyToChannel(b, 1); return q; };
