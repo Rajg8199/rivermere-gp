@@ -1,6 +1,6 @@
 {
   "name": "rivermere-gp",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A 3D formula racing game for the browser and the Mac",
   "private": true,
   "type": "module",
