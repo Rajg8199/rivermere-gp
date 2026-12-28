@@ -57,6 +57,6 @@ final class Thumbs: XCTestCase {
   func test1Chrome() { eye("0", "a view like Chrome's") }
   func test2ChromeFull() { eye("1", "a view like Chrome's that may fill the screen, skip") }
   func test3Safari() {
-    app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.launch(); pause(3); XCUIDevice.shared.system.open(URL(string: base + "/play/")!); pause(4); race("Safari")
+    app = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari"); app.launch(); pause(3); XCUIDevice.shared.system.open(URL(string: "http://127.0.0.1:8080/play/")!) /* by its name, Safari would ask for an encrypted connection first, and wait */; pause(4); race("Safari")
   }
 }
