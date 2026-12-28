@@ -1,6 +1,6 @@
 import { TEAMS, clamp, lerp, rng } from './spec.js';
 import { ENGINES, engineLoop, BANDS, SR } from './engines.js';
-import { band, level, low, mix, seam } from './dsp.js';
+import { band, level, low, mix, rerate, seam } from './dsp.js';
 import { EVENTS, LIFE, LOOPS, SPACE, shell, space } from './places.js';
 import { law } from './loudness.js';
 import { lift } from './sight.js';
@@ -57,9 +57,16 @@ export class Sound {
   *prepare() { const b = this.pcm; if (!b.echo) { b.squeal = squeal(); yield; b.scrub = scrub(); b.thumps = thumps(); yield; b.stones = stones(); b.air = level(noise(SR * 3), 0.2); yield; b.crowd = crowd(); yield; b.rain = rain(); yield; b.rush = rush(); yield; b.bugs = crickets(); yield; for (const k in one) { b[k] = one[k](); if (b[k].length > SR * 2) yield; } for (const k in LOOPS) { b[k] = LOOPS[k](); yield; } for (const k in EVENTS) b[k] = EVENTS[k](); b.shells = [shell(false), shell(true)]; yield; b.echo = space('park'); } yield* this.build(this.type); }
   *build(type) { if (this.motors[type]) return; const m = { on: [], off: [] }; for (const r of BANDS) { m.on.push(engineLoop(type, r, true)); yield; m.off.push(engineLoop(type, r, false)); yield; } this.motors[type] = m; }
   // small: a phone or another weak device. A larger store of finished sound and a shorter echo keep it from crackling while the processor is busy with the race
+  // All or nothing: where this device refuses any part of it, the game goes on in silence. Half a sound desk would fail again with every single sound, and take the race down with it
   start(ctx, small = false) {
-    if (this.ac) { if (this.ac.state !== 'running' && this.ac.state !== 'closed') this.ac.resume?.()?.catch?.(() => {}); return this.ac; }
-    const A = window.AudioContext || window.webkitAudioContext; if (!ctx && !A) return null; for (const _ of this.prepare()); const ac = this.ac = ctx || new A({ latencyHint: small ? 0.032 : 0.02 }), P = this.pcm; this.small = small;
+    if (this.ac) { if (this.ac.state !== 'running' && this.ac.state !== 'closed') this.ac.resume?.()?.catch?.(() => {}); return this.ac; } if (this.refused) return null;
+    try { return this.wire(ctx, small); } catch (e) { console.error(e); const ac = this.ac; this.refused = true; this.ac = this.desk = this.sends = this.air = this.panel = null; this.fixed = []; this.motor = []; if (!ctx) ac?.close?.()?.catch?.(() => {}); return null; }
+  }
+  wire(ctx, small) {
+    const A = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && !A) return null; for (const _ of this.prepare()); const ac = this.ac = ctx || new A({ latencyHint: small ? 0.032 : 0.02 }), P = this.pcm; this.small = small;
+    // An echo has to come at the rate of the sound card, or the browser refuses it: 44,100 on this or that computer, 48,000 on nearly every phone and most Windows computers. Everything else may keep the rate it was made at
+    // more samples a second would also make it louder; k: by how much less each of them has to count
+    const hall = this.hall = (l, r) => { const rate = ac.sampleRate, k = SR / rate, [a, b] = [l, r].map(c => rate === SR ? c : rerate(c, SR, rate).map(v => v * k)), q = ac.createBuffer(2, a.length, rate); q.copyToChannel(a, 0); q.copyToChannel(b, 1); return q; };
     const node = this.node = (k, set = {}) => { const n = ac['create' + k](); for (const q in set) if (n[q] instanceof AudioParam) n[q].value = set[q]; else n[q] = set[q]; if (SLOW[k]) for (const q of SLOW[k]) try { n[q].automationRate = 'k-rate'; } catch { /* then it is worked out for every sample, as before */ } return n; }, buf = this.wave = (a, b) => { const q = ac.createBuffer(b ? 2 : 1, a.length, SR); q.copyToChannel(a, 0); if (b) q.copyToChannel(b, 1); return q; };
     this.buf = Object.fromEntries([...Object.keys(one), ...Object.keys(EVENTS)].map(k => [k, buf(P[k])]));
     // one shared safety limiter, so engine and music together can never clip
@@ -70,7 +77,7 @@ export class Sound {
     // the player's engine: tone shaping for where the microphone is, then stereo width, then direction
     this.pan = node('StereoPanner'); this.pan.connect(eng); this.engSend = node('Gain', { gain: 1 }); this.pan.connect(this.engSend).connect(this.sends.eng);
     const split = ac.createChannelSplitter(2), join = ac.createChannelMerger(2); this.direct = [node('Gain', { gain: 1 }), node('Gain', { gain: 1 })]; this.cross = [node('Gain', { gain: 0 }), node('Gain', { gain: 0 })]; [0, 1].forEach(i => { split.connect(this.direct[i], i); this.direct[i].connect(join, 0, i); split.connect(this.cross[i], i); this.cross[i].connect(join, 0, 1 - i); }); join.connect(this.pan);
-    this.engOut = node('Gain', { gain: 0, channelCount: 2, channelCountMode: 'explicit' }); this.shells = P.shells.map((ir, i) => { const c = node('Convolver', { normalize: false, buffer: buf(...ir) }), g = node('Gain', { gain: i ? 0 : 1 }); this.engOut.connect(c).connect(g).connect(split); return this.lane(g.gain, g, split); }); this.top = filt('lowpass', 12000, 0.5, this.engOut); this.airy = filt('highshelf', 3200, 0.7, this.top); this.body = filt('peaking', 900, 0.8, this.airy); this.warm = filt('lowshelf', 210, 0.7, this.body);
+    this.engOut = node('Gain', { gain: 0, channelCount: 2, channelCountMode: 'explicit' }); this.shells = P.shells.map((ir, i) => { const c = node('Convolver', { normalize: false, buffer: hall(...ir) }), g = node('Gain', { gain: i ? 0 : 1 }); this.engOut.connect(c).connect(g).connect(split); return this.lane(g.gain, g, split); }); this.top = filt('lowpass', 12000, 0.5, this.engOut); this.airy = filt('highshelf', 3200, 0.7, this.top); this.body = filt('peaking', 900, 0.8, this.airy); this.warm = filt('lowshelf', 210, 0.7, this.body);
     const drive = node('WaveShaper', { oversample: '2x' }), cur = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cur[i] = Math.tanh(x * 1.5) / 1.5; } drive.curve = cur; this.deep = filt('lowshelf', 400, 0.7, this.warm); this.ring = [0, 1, 2].map(() => filt('peaking', 1000, 1.5)); drive.connect(this.ring[0]).connect(this.ring[1]).connect(this.ring[2]).connect(this.deep); this.engIn = drive;
     const air = buf(P.air), keep = l => (this.fixed.push(l), l), loop = (a, to, rate) => keep(this.loop(a, to, rate)); this.whistleF = filt('bandpass', 6000, 14, this.engOut); this.whistle = loop(air, this.whistleF); const tone = type => { const o = node('Oscillator', { type }), g = node('Gain', { gain: 0 }); o.connect(g).connect(this.engOut); o.start(); return keep({ f: o.frequency, g: this.lane(g.gain, g, this.engOut) }); }; this.mgu = tone('triangle'); this.mgu2 = tone('sine'); this.gw = tone('triangle'); this.gw2 = tone('sine');
     this.windF = filt('lowpass', 500, 0.4, fx); this.wind = loop(air, this.windF, 0.83); this.hissF = filt('bandpass', 2400, 0.5, fx); this.hiss = loop(air, this.hissF, 1.1);
@@ -85,7 +92,7 @@ export class Sound {
     this.scape = {}; for (const k of ['leaves', 'water', 'dune', 'town', 'fall']) { const l = node('StereoPanner', { pan: -0.7 }), r = node('StereoPanner', { pan: 0.7 }); l.connect(amb); r.connect(amb); this.scape[k] = [loop(P[k], l), loop(P[k], r, 0.93)]; } this.open = loop(P.hiss, this.panel); this.fit(); return ac;
   }
   // the echo of this circuit: hard between houses, long among mountains, nearly none in open desert
-  settle(theme) { if (!this.air || theme === this.at) return; this.at = theme; const [l, r] = space(theme).map(a => this.small ? fadeOut(a, SR * 0.45 | 0) : a), q = this.ac.createBuffer(2, l.length, SR); q.copyToChannel(l, 0); q.copyToChannel(r, 1); this.air.buffer = q; }
+  settle(theme) { if (!this.air || theme === this.at) return; this.at = theme; const [l, r] = space(theme).map(a => this.small ? fadeOut(a, SR * 0.45 | 0) : a); this.air.buffer = this.hall(l, r); }
   // a menu sound: tick, pick, back or launch
   tap(k, gain = 0.5) { this.shot(k, gain * law(this.lv.fx), 0.98 + rand() * 0.04, this.panel); }
   // the engineer opens or closes the channel; loud: he will speak, so the car makes room for him
@@ -102,7 +109,7 @@ export class Sound {
   }
   engine(type) { if (!ENGINES[type]) type = 'v6'; this.type = type; if (this.ac) { for (const _ of this.build(type)); this.fit(); } }
   tone(v) { this.toneV = clamp(v, -1, 1); }
-  volume(k, v) { this.lv[k] = v; if (this.desk) for (const g of [this.desk[k], this.sends[k]]) g?.gain.setTargetAtTime(law(v), this.ac.currentTime, 0.03); }
+  volume(k, v) { this.lv[k] = v; if (this.ac) for (const g of [this.desk[k], this.sends[k]]) g?.gain.setTargetAtTime(law(v), this.ac.currentTime, 0.03); }
   hush() { if (!this.ac) return; for (const p of [...this.fixed, ...this.motor]) { p.g.setTargetAtTime(0, this.ac.currentTime, 0.08); p.g.want = 0; } this.dip.gain.setTargetAtTime(1, this.ac.currentTime, 0.1); }
   shot(k, gain = 0.3, rate = 1, to = this.desk?.fx, when = 0, pan = 0) { if (!this.ac) return; const s = this.node('BufferSource', { playbackRate: rate }), g = this.node('Gain', { gain }); s.buffer = this.buf[k]; s.connect(g); if (pan) { const p = this.node('StereoPanner', { pan }); g.connect(p).connect(to); } else g.connect(to); if (to === this.desk.fx) g.connect(this.sends.fx); s.start(this.ac.currentTime + when); this.count[k] = (this.count[k] || 0) + 1; }
   beep(f, dur = 0.18, gain = 0.13) { if (!this.ac) return; const t = this.ac.currentTime, o = this.node('Oscillator', { frequency: f }), g = this.node('Gain', { gain: 0 }); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.setTargetAtTime(0, t + dur * 0.7, 0.03); o.connect(g).connect(this.desk.fx); o.start(t); o.stop(t + dur + 0.25); }
